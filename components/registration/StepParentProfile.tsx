@@ -4,7 +4,7 @@ import { useState } from "react";
 interface ParentProfile {
   phone: string; alternate_phone: string; address_line1: string; address_line2: string;
   city: string; state: string; zip: string; church: string; school: string;
-  how_heard: string; relationship_to_campers: string;
+  how_heard: string; referred_by: string; relationship_to_campers: string;
   ec_first_name: string; ec_last_name: string; ec_email: string;
   ec_phone: string; ec_alt_phone: string; ec_relationship: string;
   insurance_company: string; insurance_phone: string; insurance_subscriber_number: string;
@@ -19,7 +19,7 @@ const REQUIRED: (keyof ParentProfile)[] = [
 
 const EMPTY: ParentProfile = {
   phone: "", alternate_phone: "", address_line1: "", address_line2: "",
-  city: "", state: "", zip: "", church: "", school: "", how_heard: "",
+  city: "", state: "", zip: "", church: "", school: "", how_heard: "", referred_by: "",
   relationship_to_campers: "", ec_first_name: "", ec_last_name: "", ec_email: "",
   ec_phone: "", ec_alt_phone: "", ec_relationship: "",
   insurance_company: "", insurance_phone: "", insurance_subscriber_number: "",
@@ -134,6 +134,12 @@ export default function StepParentProfile({ userId, initialData, onComplete }: P
               <option value="Other">Other</option>
             </select>
           </div>
+          {form.how_heard === "Friend/Family" && (
+            <div>
+              <label className={labelCls}>Who referred you? <span className="text-xs text-gray-400">(they'll receive store credit!)</span></label>
+              <input className={inputCls()} value={form.referred_by} onChange={set("referred_by")} placeholder="Their name" />
+            </div>
+          )}
         </div>
       </div>
 

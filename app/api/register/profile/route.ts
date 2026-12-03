@@ -9,7 +9,7 @@ export async function POST(req: Request) {
   const body = await req.json();
   const {
     user_id, phone, alternate_phone, address_line1, address_line2, city, state, zip,
-    church, school, how_heard, relationship_to_campers,
+    church, school, how_heard, referred_by, relationship_to_campers,
     ec_first_name, ec_last_name, ec_email, ec_phone, ec_alt_phone, ec_relationship,
     insurance_company, insurance_phone, insurance_subscriber_number,
     insurance_group_number, insurance_insured_name,
@@ -18,7 +18,7 @@ export async function POST(req: Request) {
   const admin = await createAdminClient();
   const { error } = await admin.from("users").update({
     phone, alternate_phone, address_line1, address_line2, city, state, zip,
-    church, school, how_heard, relationship_to_campers,
+    church, school, how_heard, referred_by: referred_by || null, relationship_to_campers,
     ec_first_name, ec_last_name, ec_email, ec_phone, ec_alt_phone, ec_relationship,
     insurance_company, insurance_phone, insurance_subscriber_number,
     insurance_group_number, insurance_insured_name,
