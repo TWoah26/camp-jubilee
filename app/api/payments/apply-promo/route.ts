@@ -1,0 +1,78 @@
+import { createAdminClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/supabase/server";
+import { NextResponse } from "next/server";
+
+// Promo codes: code -> discount percentage (100 = free)
+const PROMO_CODES: Record<string, number> = {
+  STAFF2026: 100,
+};
+
+export async function POST(req: Request) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const { code, registration_id } = await req.json();
+
+  const discount = PROMO_CODES[String(code).toUpperCase()];
+  if (discount === undefined) {
+    return NextResponse.json({ error: "Invalid promo code" }, { status: 400 });
+  }
+
+  if (discount < 100) {
+    return NextResponse.json({ error: "Partial discounts not yet supported" }, { status: 400 });
+  }
+
+  const admin = await createAdminClient();
+
+  // Idempotency check
+  const { data: existing } = await admin
+    .from("registrations")
+    .select("id, deposit_paid")
+    .eq("id", registration_id)
+    .single();
+
+  if (!existing) return NextResponse.json({ error: "Registration not found" }, { status: 404 });
+  if (existing.deposit_paid) return NextResponse.json({ ok: true });
+
+  const now = new Date().toISOString();
+  const { error: updateError } = await admin
+    .from("registrations")
+    .update({ deposit_paid: true, deposit_paid_at: now, status: "confirmed" })
+    .eq("id", registration_id);
+
+  if (updateError) {
+    return NextResponse.json({ error: updateError.message }, { status: 500 });
+  }
+
+  // Schedule emails same as Square callback
+  const { data: reg } = await admin
+    .from("registrations")
+    .select("*, session:sessions(name, start_date, end_date), submitted_by_user:users!submitted_by(name, email)")
+    .eq("id", registration_id)
+    .single();
+
+  if (reg?.submitted_by_user?.email && reg?.session) {
+    try {
+      const { buildScheduledEmailDates } = await import("@/lib/email");
+      const scheduledDates = buildScheduledEmailDates(reg.session.start_date);
+      const emailRows = [
+        { template_key: "registration_confirmed", send_at: now },
+        ...Object.entries(scheduledDates).map(([key, date]) => ({
+          template_key: key,
+          send_at: (date as Date).toISOString(),
+        })),
+      ].map(row => ({
+        ...row,
+        registration_id,
+        recipient_email: reg.submitted_by_user.email,
+        status: "pending" as const,
+      }));
+      await admin.from("scheduled_emails").insert(emailRows);
+    } catch {
+      // Email scheduling failure shouldn't block confirmation
+    }
+  }
+
+  return NextResponse.json({ ok: true });
+}

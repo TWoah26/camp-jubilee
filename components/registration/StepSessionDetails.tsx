@@ -123,14 +123,21 @@ export default function StepSessionDetails({ camperProfile, onComplete, onBack }
           </div>
 
           <div className="border border-gray-200 rounded-xl p-4">
-            <p className="text-xs font-semibold text-jubilee-navy uppercase tracking-wider mb-2">Tuition</p>
-            <p className="text-sm text-gray-600 mb-3">Our goal is to make camp accessible for all. Camp costs $575 per camper. Pay what your finances allow — even $50 secures a spot.</p>
+            <p className="text-xs font-semibold text-jubilee-navy uppercase tracking-wider mb-3">Tuition</p>
+            <div className="text-sm text-gray-600 space-y-2 mb-4">
+              <p>Our goal is to make camp an accessible experience for all those who desire to come. At the risk of stating the obvious, camp costs money - $575 per camper, to be exact.</p>
+              <p>If your finances allow, we ask that you cover the full cost of your camper.</p>
+              <p>If some of your finances need a tax-free place to go, we are so grateful for donations to cover the cost of both your camper as well as other camper(s).</p>
+              <p>If your finances do not allow for $575, you can secure your spot at camp with whatever you are able, even for $50 total.</p>
+              <p>Regardless of your final payment/donation amount, $50 is what is required now to secure your camper&apos;s bunk at camp.</p>
+            </div>
+            <p className="text-sm font-medium text-gray-700 mb-2">I can pay:</p>
             <div className="space-y-2">
               {[
-                { value: "full", label: "$575 — Full cost per camper" },
-                { value: "double", label: "$1,150 — Full cost + a donation for another camper" },
-                { value: "deposit_only", label: "$50 — Bunk deposit only (scholarship)" },
-                { value: "other", label: "Other amount" },
+                { value: "full", label: "$575 (per camper)" },
+                { value: "double", label: "$1,150 (my camper + a donation for a camper)" },
+                { value: "deposit_only", label: "$50 Bunk Deposit (only)" },
+                { value: "other", label: "Other" },
               ].map(opt => (
                 <label key={opt.value} className="flex items-center gap-2 cursor-pointer">
                   <input type="radio" name="tuition" value={opt.value} checked={tuitionCommitment === opt.value} onChange={() => setTuitionCommitment(opt.value)} className="accent-jubilee-navy" />
@@ -140,6 +147,10 @@ export default function StepSessionDetails({ camperProfile, onComplete, onBack }
               {tuitionCommitment === "other" && (
                 <input className={inputCls + " mt-2"} type="number" min="50" step="25" placeholder="Enter amount ($)" value={otherAmount} onChange={e => setOtherAmount(e.target.value)} />
               )}
+            </div>
+            <div className="mt-4 text-xs text-gray-500 space-y-1">
+              <p>While your full balance is not due today, we do ask that you select above which amount your finances allow you to pay so that we can send appropriate payment reminders as camp draws closer.</p>
+              <p>*If you can afford some but not all of the $575 fee, please utilize the &quot;Other&quot; selection. If you intend to donate a flat amount, please utilize the &quot;Other&quot; box. We are so grateful for each and every one of you!</p>
             </div>
           </div>
         </>
