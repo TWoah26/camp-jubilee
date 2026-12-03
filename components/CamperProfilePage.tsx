@@ -1,0 +1,235 @@
+"use client";
+import { useState } from "react";
+import Link from "next/link";
+import StepSessionDetails from "@/components/registration/StepSessionDetails";
+import StepWaivers from "@/components/registration/StepWaivers";
+import StepPayment from "@/components/registration/StepPayment";
+
+interface Props {
+  camper: any;
+  parentId: string;
+  parentName: string;
+}
+
+type RegistrationStep = "idle" | "session" | "waivers" | "payment" | "done";
+
+export default function CamperProfilePage({ camper, parentId, parentName }: Props) {
+  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState({
+    first_name: camper.first_name,
+    last_name: camper.last_name,
+    date_of_birth: camper.date_of_birth ?? "",
+    gender: camper.gender ?? "",
+    phone: camper.phone ?? "",
+    email: camper.email ?? "",
+    has_allergies: camper.has_allergies ?? false,
+    allergy_details: camper.allergy_details ?? "",
+    has_medications: camper.has_medications ?? false,
+    has_food_needs: camper.has_food_needs ?? false,
+    food_needs_details: camper.food_needs_details ?? "",
+  });
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
+
+  const [regStep, setRegStep] = useState<RegistrationStep>("idle");
+  const [regResult, setRegResult] = useState<{ registrationId: string; waitlisted: boolean; sessionName: string } | null>(null);
+
+  const inputCls = "w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-jubilee-gold";
+  const labelCls = "block text-xs font-medium text-gray-500 mb-1";
+
+  async function handleSave() {
+    setSaving(true); setSaveError("");
+    const res = await fetch("/api/register/camper-profile", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: camper.id, ...form }),
+    });
+    setSaving(false);
+    if (!res.ok) { setSaveError("Failed to save. Please try again."); return; }
+    setEditing(false);
+    window.location.reload();
+  }
+
+  const registrations = camper.registrations ?? [];
+  const activeReg = registrations.find((r: any) => r.status === "confirmed" || r.status === "pending_payment");
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center gap-3">
+        <Link href="/dashboard" className="text-gray-400 hover:text-jubilee-navy text-sm">← Dashboard</Link>
+      </div>
+
+      {/* Camper info card */}
+      <div className="bg-white rounded-2xl shadow p-6">
+        <div className="flex items-start justify-between mb-5">
+          <div className="flex items-center gap-4">
+            <div className="w-16 h-16 rounded-full bg-jubilee-green-light flex items-center justify-center text-2xl text-white font-bold">
+              {camper.first_name[0]}{camper.last_name[0]}
+            </div>
+            <div>
+              <h1 className="text-xl font-bold text-jubilee-navy">{camper.first_name} {camper.last_name}</h1>
+              {camper.date_of_birth && (
+                <p className="text-sm text-gray-500">Born {new Date(camper.date_of_birth).toLocaleDateString()}</p>
+              )}
+            </div>
+          </div>
+          <button
+            onClick={() => setEditing(!editing)}
+            className="text-sm text-jubilee-navy font-medium hover:text-jubilee-gold transition-colors"
+          >
+            {editing ? "Cancel" : "Edit"}
+          </button>
+        </div>
+
+        {editing ? (
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className={labelCls}>First Name</label>
+                <input className={inputCls} value={form.first_name} onChange={e => setForm(f => ({ ...f, first_name: e.target.value }))} />
+              </div>
+              <div>
+                <label className={labelCls}>Last Name</label>
+                <input className={inputCls} value={form.last_name} onChange={e => setForm(f => ({ ...f, last_name: e.target.value }))} />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className={labelCls}>Date of Birth</label>
+                <input type="date" className={inputCls} value={form.date_of_birth} onChange={e => setForm(f => ({ ...f, date_of_birth: e.target.value }))} />
+              </div>
+              <div>
+                <label className={labelCls}>Gender</label>
+                <select className={inputCls} value={form.gender} onChange={e => setForm(f => ({ ...f, gender: e.target.value }))}>
+                  <option value="">Select…</option>
+                  <option value="male">Male</option>
+                  <option value="female">Female</option>
+                </select>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className={labelCls}>Phone</label>
+                <input className={inputCls} value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} />
+              </div>
+              <div>
+                <label className={labelCls}>Email</label>
+                <input type="email" className={inputCls} value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} />
+              </div>
+            </div>
+
+            <div className="space-y-3 pt-2 border-t border-gray-100">
+              <p className="text-xs font-semibold text-jubilee-navy uppercase tracking-wider">Medical</p>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" checked={form.has_allergies} onChange={e => setForm(f => ({ ...f, has_allergies: e.target.checked }))} className="accent-jubilee-navy" />
+                <span className="text-sm">Has allergies</span>
+              </label>
+              {form.has_allergies && (
+                <textarea className={inputCls + " resize-none"} rows={2} placeholder="Describe allergies…" value={form.allergy_details} onChange={e => setForm(f => ({ ...f, allergy_details: e.target.value }))} />
+              )}
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" checked={form.has_medications} onChange={e => setForm(f => ({ ...f, has_medications: e.target.checked }))} className="accent-jubilee-navy" />
+                <span className="text-sm">Takes medications</span>
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" checked={form.has_food_needs} onChange={e => setForm(f => ({ ...f, has_food_needs: e.target.checked }))} className="accent-jubilee-navy" />
+                <span className="text-sm">Has dietary needs</span>
+              </label>
+              {form.has_food_needs && (
+                <textarea className={inputCls + " resize-none"} rows={2} placeholder="Describe dietary needs…" value={form.food_needs_details} onChange={e => setForm(f => ({ ...f, food_needs_details: e.target.value }))} />
+              )}
+            </div>
+
+            {saveError && <p className="text-red-600 text-sm">{saveError}</p>}
+            <button onClick={handleSave} disabled={saving} className="w-full bg-jubilee-navy text-white py-2.5 rounded-lg font-medium hover:bg-jubilee-gold disabled:opacity-50 transition-colors">
+              {saving ? "Saving…" : "Save Changes"}
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
+            <div><p className="text-xs text-gray-400">Gender</p><p className="font-medium capitalize">{camper.gender ?? "—"}</p></div>
+            <div><p className="text-xs text-gray-400">Phone</p><p className="font-medium">{camper.phone || "—"}</p></div>
+            <div><p className="text-xs text-gray-400">Email</p><p className="font-medium">{camper.email || "—"}</p></div>
+            <div><p className="text-xs text-gray-400">Allergies</p><p className="font-medium">{camper.has_allergies ? (camper.allergy_details || "Yes") : "None"}</p></div>
+            <div><p className="text-xs text-gray-400">Medications</p><p className="font-medium">{camper.has_medications ? "Yes" : "None"}</p></div>
+            <div><p className="text-xs text-gray-400">Dietary needs</p><p className="font-medium">{camper.has_food_needs ? (camper.food_needs_details || "Yes") : "None"}</p></div>
+          </div>
+        )}
+      </div>
+
+      {/* Registration section */}
+      {regStep === "idle" && (
+        <div className="bg-white rounded-2xl shadow p-6">
+          <h2 className="font-semibold text-jubilee-navy mb-4">Sessions</h2>
+          {registrations.length > 0 ? (
+            <div className="space-y-3 mb-4">
+              {registrations.map((r: any) => (
+                <div key={r.id} className="flex items-center justify-between bg-gray-50 rounded-xl p-3">
+                  <div>
+                    <p className="font-medium text-sm text-jubilee-navy">{r.session?.name ?? "Unknown session"}</p>
+                    <p className="text-xs text-gray-500">{r.session?.start_date} – {r.session?.end_date}</p>
+                  </div>
+                  <span className={`text-xs font-medium px-2 py-1 rounded-full ${
+                    r.status === "confirmed" ? "bg-green-100 text-green-700" :
+                    r.status === "pending_payment" ? "bg-amber-100 text-amber-700" :
+                    r.status === "waitlisted" ? "bg-blue-100 text-blue-700" :
+                    "bg-gray-100 text-gray-600"
+                  }`}>
+                    {r.status === "confirmed" ? "Registered" :
+                     r.status === "pending_payment" ? "Pending payment" :
+                     r.status === "waitlisted" ? "Waitlisted" : r.status}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-sm text-gray-500 mb-4">{camper.first_name} hasn&apos;t been registered for any sessions yet.</p>
+          )}
+          <button
+            onClick={() => setRegStep("session")}
+            className="w-full bg-jubilee-navy text-white py-2.5 rounded-lg font-medium hover:bg-jubilee-gold transition-colors"
+          >
+            Register for a Session →
+          </button>
+        </div>
+      )}
+
+      {regStep === "session" && (
+        <div className="bg-white rounded-2xl shadow p-6">
+          <h2 className="font-semibold text-jubilee-navy mb-4">Select a Session</h2>
+          <StepSessionDetails
+            camperProfile={{ id: camper.id, first_name: camper.first_name, last_name: camper.last_name, gender: camper.gender }}
+            onComplete={(r) => { setRegResult(r); setRegStep("waivers"); }}
+            onBack={() => setRegStep("idle")}
+          />
+        </div>
+      )}
+
+      {regStep === "waivers" && regResult && (
+        <div className="bg-white rounded-2xl shadow p-6">
+          <h2 className="font-semibold text-jubilee-navy mb-4">Waivers</h2>
+          <StepWaivers
+            registrationId={regResult.registrationId}
+            parentName={parentName}
+            onComplete={() => setRegStep("payment")}
+            onBack={() => setRegStep("session")}
+          />
+        </div>
+      )}
+
+      {regStep === "payment" && regResult && (
+        <div className="bg-white rounded-2xl shadow p-6">
+          <h2 className="font-semibold text-jubilee-navy mb-4">Payment</h2>
+          <StepPayment
+            registrationId={regResult.registrationId}
+            camperName={camper.first_name}
+            sessionName={regResult.sessionName}
+            parentId={parentId}
+            waitlisted={regResult.waitlisted}
+            onBack={() => setRegStep("waivers")}
+          />
+        </div>
+      )}
+    </div>
+  );
+}

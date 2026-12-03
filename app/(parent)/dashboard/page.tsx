@@ -133,7 +133,11 @@ export default async function DashboardPage() {
               const cp = pl.camper_profile;
               const activeReg = (cp.registrations ?? []).find((r: any) => r.status === "confirmed" || r.status === "pending_payment");
               return (
-                <div key={pl.id} className="bg-white rounded-2xl shadow p-5">
+                <Link
+                  key={pl.id}
+                  href={`/camper-profile/${cp.id}`}
+                  className="bg-white rounded-2xl shadow p-5 hover:shadow-md transition-shadow block"
+                >
                   <div className="flex items-center gap-4">
                     <div className="w-14 h-14 rounded-full bg-jubilee-green-light flex items-center justify-center text-2xl text-white font-bold">
                       {cp.first_name[0]}{cp.last_name[0]}
@@ -143,12 +147,13 @@ export default async function DashboardPage() {
                       {activeReg?.session?.name && (
                         <p className="text-xs text-jubilee-gold font-medium">{activeReg.session.name}</p>
                       )}
-                      <p className="text-sm text-gray-500 capitalize">
-                        {activeReg ? (activeReg.status === "confirmed" ? "✓ Registered" : "⏳ Pending payment") : "No active registration"}
+                      <p className="text-sm text-gray-500">
+                        {activeReg ? (activeReg.status === "confirmed" ? "✓ Registered" : "⏳ Pending payment") : "Tap to register →"}
                       </p>
                     </div>
+                    <span className="text-gray-400">→</span>
                   </div>
-                </div>
+                </Link>
               );
             })}
           </div>
