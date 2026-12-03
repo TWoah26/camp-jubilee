@@ -8,9 +8,10 @@ interface Props {
   pages: InfoPage[];
   announcements: Announcement[];
   directorId: string;
+  activeSessionId?: string | null;
 }
 
-export default function InfoEditor({ pages, announcements, directorId }: Props) {
+export default function InfoEditor({ pages, announcements, directorId, activeSessionId }: Props) {
   const [saving, setSaving] = useState<string | null>(null);
   const [pageContent, setPageContent] = useState<Record<string, string>>(
     Object.fromEntries(pages.map(p => [p.slug, p.content]))
@@ -35,7 +36,7 @@ export default function InfoEditor({ pages, announcements, directorId }: Props) 
     const res = await fetch("/api/admin/info/announcement", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...newUpdate, posted_by: directorId }),
+      body: JSON.stringify({ ...newUpdate, posted_by: directorId, session_id: activeSessionId }),
     });
     const data = await res.json();
     setPosting(false);

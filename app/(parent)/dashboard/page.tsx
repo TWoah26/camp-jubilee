@@ -66,11 +66,21 @@ export default async function DashboardPage() {
     );
   }
 
-  const { data: updates } = await supabase
+  // Only show announcements scoped to the current active session
+  const updatesQuery = supabase
     .from("announcements")
     .select("*")
     .order("created_at", { ascending: false })
     .limit(5);
+  if (session) updatesQuery.eq("session_id", session.id);
+  else updatesQuery.is("session_id", null);
+  const { data: updates } = await updatesQuery;
+
+  // Campers registered via the new registration system
+  const { data: profileLinks } = await supabase
+    .from("parent_camper_profile_links")
+    .select("*, camper_profile:camper_profiles(*, registrations(id, status, session_id, session:sessions(name, start_date, end_date)))")
+    .eq("parent_id", user.id);
 
   const lastSeen: string | null = (profile as any).notifications_last_seen_at ?? null;
   const unreadIds = new Set(
@@ -116,7 +126,35 @@ export default async function DashboardPage() {
           </div>
         )}
 
-        {(!links || links.length === 0) && (
+        {/* Campers registered via the new registration system */}
+        {profileLinks && profileLinks.length > 0 && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            {profileLinks.map((pl: any) => {
+              const cp = pl.camper_profile;
+              const activeReg = (cp.registrations ?? []).find((r: any) => r.status === "confirmed" || r.status === "pending_payment");
+              return (
+                <div key={pl.id} className="bg-white rounded-2xl shadow p-5">
+                  <div className="flex items-center gap-4">
+                    <div className="w-14 h-14 rounded-full bg-jubilee-green-light flex items-center justify-center text-2xl text-white font-bold">
+                      {cp.first_name[0]}{cp.last_name[0]}
+                    </div>
+                    <div className="flex-1">
+                      <h3 className="font-semibold text-jubilee-navy">{cp.first_name} {cp.last_name}</h3>
+                      {activeReg?.session?.name && (
+                        <p className="text-xs text-jubilee-gold font-medium">{activeReg.session.name}</p>
+                      )}
+                      <p className="text-sm text-gray-500 capitalize">
+                        {activeReg ? (activeReg.status === "confirmed" ? "✓ Registered" : "⏳ Pending payment") : "No active registration"}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {(!links || links.length === 0) && (!profileLinks || profileLinks.length === 0) && (
           <div className="bg-white rounded-2xl shadow p-6 text-center">
             <div className="text-4xl mb-3">🧒</div>
             <h2 className="font-semibold text-jubilee-navy mb-2">Link Your Camper</h2>

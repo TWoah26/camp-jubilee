@@ -14,8 +14,8 @@ export async function POST(req: Request) {
     const user = await requireDirector(supabase);
     if (!user) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
-    const { title, body, posted_by } = await req.json();
-    const { error } = await supabase.from("announcements").insert({ title, body, posted_by });
+    const { title, body, posted_by, session_id } = await req.json();
+    const { error } = await supabase.from("announcements").insert({ title, body, posted_by, session_id: session_id ?? null });
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
     // Fire and forget push notification
