@@ -121,6 +121,95 @@ export interface InfoPage {
   updated_at: string;
 }
 
+// ── Registration system ────────────────────────────────────────────────────
+
+export interface CamperProfile {
+  id: string;
+  first_name: string;
+  last_name: string;
+  date_of_birth: string | null;
+  gender: "male" | "female" | null;
+  phone: string | null;
+  email: string | null;
+  has_allergies: boolean;
+  allergy_details: string | null;
+  has_medications: boolean;
+  has_food_needs: boolean;
+  food_needs_details: string | null;
+  created_at: string;
+  updated_at: string;
+  medications?: Medication[];
+}
+
+export interface Medication {
+  id: string;
+  camper_profile_id: string;
+  name: string;
+  dosage: string | null;
+  frequency: string | null;
+  is_temporary: boolean;
+  notes: string | null;
+  created_at: string;
+}
+
+export interface ParentCamperProfileLink {
+  id: string;
+  parent_id: string;
+  camper_profile_id: string;
+  created_at: string;
+  camper_profile?: CamperProfile;
+}
+
+export type RegistrationStatus = "pending_payment" | "confirmed" | "waitlisted" | "cancelled";
+export type TuitionCommitment = "full" | "double" | "deposit_only" | "other";
+
+export interface Registration {
+  id: string;
+  camper_profile_id: string;
+  session_id: string;
+  submitted_by: string;
+  status: RegistrationStatus;
+  grade_completed: number | null;
+  tshirt_size: string | null;
+  cabin_mate_request: string | null;
+  tuition_commitment: TuitionCommitment | null;
+  tuition_commitment_amount: number | null;
+  deposit_paid: boolean;
+  deposit_paid_at: string | null;
+  square_order_id: string | null;
+  medical_waiver_agreed: boolean;
+  medical_waiver_signed_at: string | null;
+  general_waiver_agreed: boolean;
+  general_waiver_signed_at: string | null;
+  waiver_signer_id: string | null;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+  camper_profile?: CamperProfile;
+  session?: Session;
+  submitted_by_user?: User;
+}
+
+export interface EmailTemplate {
+  id: string;
+  key: string;
+  name: string;
+  subject: string;
+  body: string;
+  updated_at: string;
+}
+
+export interface ScheduledEmail {
+  id: string;
+  registration_id: string;
+  template_key: string;
+  recipient_email: string;
+  send_at: string;
+  sent_at: string | null;
+  status: "pending" | "sent" | "failed";
+  created_at: string;
+}
+
 export interface SessionBalanceChoice {
   id: string;
   camper_id: string;

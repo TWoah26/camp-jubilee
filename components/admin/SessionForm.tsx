@@ -14,6 +14,7 @@ export default function SessionForm({ sessions, sessionStats = {} }: Props) {
   const [loading, setLoading] = useState<string | null>(null);
   const [showNew, setShowNew] = useState(false);
   const [form, setForm] = useState({ name: "", start_date: "", end_date: "", deposit_amount: "", tuition_amount: "", deposit_due_date: "", tuition_due_date: "" });
+  const [depositDueWithReg, setDepositDueWithReg] = useState(true);
 
   const handleToggle = async (sessionId: string, field: "is_active" | "show_cabin_info", current: boolean) => {
     setLoading(`${sessionId}-${field}`);
@@ -48,6 +49,7 @@ export default function SessionForm({ sessions, sessionStats = {} }: Props) {
         ...form,
         deposit_amount: parseFloat(form.deposit_amount) || 0,
         tuition_amount: parseFloat(form.tuition_amount) || 0,
+        deposit_due_date: depositDueWithReg ? null : form.deposit_due_date || null,
       }),
     });
     setLoading(null);
@@ -88,7 +90,7 @@ export default function SessionForm({ sessions, sessionStats = {} }: Props) {
             <div className="bg-gray-50 rounded-lg p-3">
               <p className="text-gray-500">Deposit</p>
               <p className="font-semibold">{formatCurrency(s.deposit_amount)}</p>
-              {s.deposit_due_date && <p className="text-xs text-gray-400">Due {s.deposit_due_date}</p>}
+              <p className="text-xs text-gray-400">{s.deposit_due_date ? `Due ${s.deposit_due_date}` : "Due with registration"}</p>
             </div>
             <div className="bg-gray-50 rounded-lg p-3">
               <p className="text-gray-500">Registration Fee</p>
@@ -136,12 +138,82 @@ export default function SessionForm({ sessions, sessionStats = {} }: Props) {
       {showNew && (
         <form onSubmit={handleCreate} className="bg-white rounded-2xl shadow p-5 space-y-4">
           <h3 className="font-semibold text-jubilee-navy">New Session</h3>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Session Name</label>
+            <input
+              type="text"
+              value={form.name}
+              onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
+              placeholder="Summer 2026"
+              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-jubilee-gold"
+              required
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Start Date</label>
+              <input
+                type="date"
+                value={form.start_date}
+                onChange={e => {
+                  const start = e.target.value;
+                  setForm(f => ({
+                    ...f,
+                    start_date: start,
+                    end_date: f.end_date < start ? start : f.end_date,
+                  }));
+                }}
+                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-jubilee-gold"
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">End Date</label>
+              <input
+                type="date"
+                value={form.end_date}
+                min={form.start_date || undefined}
+                onChange={e => setForm(f => ({ ...f, end_date: e.target.value }))}
+                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-jubilee-gold"
+                required
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Deposit Amount ($)</label>
+            <input
+              type="number"
+              value={form.deposit_amount}
+              onChange={e => setForm(f => ({ ...f, deposit_amount: e.target.value }))}
+              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-jubilee-gold"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Deposit Due Date</label>
+            <label className="flex items-center gap-2 mb-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={depositDueWithReg}
+                onChange={e => setDepositDueWithReg(e.target.checked)}
+                className="accent-jubilee-navy"
+              />
+              <span className="text-sm text-gray-600">Due with registration</span>
+            </label>
+            {!depositDueWithReg && (
+              <input
+                type="date"
+                value={form.deposit_due_date}
+                onChange={e => setForm(f => ({ ...f, deposit_due_date: e.target.value }))}
+                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-jubilee-gold"
+              />
+            )}
+          </div>
+
           {[
-            { name: "name", label: "Session Name", type: "text", placeholder: "Summer 2025" },
-            { name: "start_date", label: "Start Date", type: "date" },
-            { name: "end_date", label: "End Date", type: "date" },
-            { name: "deposit_amount", label: "Deposit Amount ($)", type: "number" },
-            { name: "deposit_due_date", label: "Deposit Due Date", type: "date" },
             { name: "tuition_amount", label: "Full Registration Fee ($)", type: "number" },
             { name: "tuition_due_date", label: "Registration Fee Due Date", type: "date" },
           ].map(field => (
@@ -151,12 +223,11 @@ export default function SessionForm({ sessions, sessionStats = {} }: Props) {
                 type={field.type}
                 value={(form as any)[field.name]}
                 onChange={e => setForm(f => ({ ...f, [field.name]: e.target.value }))}
-                placeholder={(field as any).placeholder}
                 className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-jubilee-gold"
-                required={["name", "start_date", "end_date"].includes(field.name)}
               />
             </div>
           ))}
+
           <button
             type="submit"
             disabled={loading === "create"}

@@ -10,10 +10,15 @@ export default async function AdminSessionPage() {
   const { data: profile } = await supabase.from("users").select("*").eq("id", user.id).single();
   if (!profile || !["director","administrator"].includes(profile.role)) redirect("/dashboard");
 
-  const { data: sessions } = await supabase
+  const { data: rawSessions } = await supabase
     .from("sessions")
     .select("*")
     .order("start_date", { ascending: true });
+
+  const today = new Date().toISOString().slice(0, 10);
+  const upcoming = (rawSessions ?? []).filter(s => !s.session_closed && s.end_date >= today);
+  const past = (rawSessions ?? []).filter(s => s.session_closed || s.end_date < today);
+  const sessions = [...upcoming, ...past];
 
   // Per-session enrollment and revenue from tuition_payments
   const { data: payments } = await supabase

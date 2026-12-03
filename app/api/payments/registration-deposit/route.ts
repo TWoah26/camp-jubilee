@@ -1,0 +1,43 @@
+import { SquareClient, SquareEnvironment } from "square";
+import { createClient } from "@/lib/supabase/server";
+import { NextResponse } from "next/server";
+
+const squareClient = new SquareClient({
+  token: process.env.SQUARE_ACCESS_TOKEN,
+  environment: process.env.NODE_ENV === "production" ? SquareEnvironment.Production : SquareEnvironment.Sandbox,
+});
+
+export async function POST(req: Request) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const body = await req.json();
+  const { registration_id, parent_id, camper_name, session_name, deposit_amount = 5000 } = body;
+
+  try {
+    const response = await squareClient.checkout.paymentLinks.create({
+      idempotencyKey: `${parent_id}-reg-${registration_id}`,
+      order: {
+        locationId: process.env.SQUARE_LOCATION_ID!,
+        lineItems: [{
+          name: `Camp Jubilee Deposit – ${camper_name} (${session_name})`,
+          quantity: "1",
+          basePriceMoney: { amount: BigInt(deposit_amount), currency: "USD" },
+        }],
+        metadata: {
+          type: "registration_deposit",
+          registration_id,
+          parent_id,
+        },
+      },
+      checkoutOptions: {
+        redirectUrl: `${process.env.NEXT_PUBLIC_APP_URL}/api/payments/square-callback?type=registration_deposit&registration_id=${registration_id}&parent_id=${parent_id}`,
+      },
+    });
+    return NextResponse.json({ payment_link: response.paymentLink?.url });
+  } catch (err) {
+    console.error("Registration deposit error:", err);
+    return NextResponse.json({ error: "Failed to create payment link" }, { status: 500 });
+  }
+}

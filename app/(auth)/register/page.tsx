@@ -1,150 +1,143 @@
 "use client";
-
 import { useState } from "react";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
-import { useRouter } from "next/navigation";
+import StepAccount from "@/components/registration/StepAccount";
+import StepParentProfile from "@/components/registration/StepParentProfile";
+import StepCamperSelect from "@/components/registration/StepCamperSelect";
+import StepCamperProfile from "@/components/registration/StepCamperProfile";
+import StepSessionDetails from "@/components/registration/StepSessionDetails";
+import StepWaivers from "@/components/registration/StepWaivers";
+import StepPayment from "@/components/registration/StepPayment";
 
-const schema = z.object({
-  name: z.string().min(2, "Name is required"),
-  email: z.string().email("Invalid email address"),
-  password: z.string().min(8, "Password must be at least 8 characters"),
-  confirmPassword: z.string(),
-}).refine(d => d.password === d.confirmPassword, {
-  message: "Passwords don't match",
-  path: ["confirmPassword"],
-});
-
-type FormData = z.infer<typeof schema>;
+const STEP_LABELS = ["Account", "Your Info", "Camper", "Session", "Waivers", "Payment"];
 
 export default function RegisterPage() {
-  const router = useRouter();
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [success, setSuccess] = useState(false);
+  const [step, setStep] = useState(1);
+  const [user, setUser] = useState<{ id: string; email: string; name: string } | null>(null);
+  const [parentProfileData, setParentProfileData] = useState<any>(null);
+  const [selectedCamperProfile, setSelectedCamperProfile] = useState<{ id: string; first_name: string; last_name: string; gender: string } | null>(null);
+  const [registrationResult, setRegistrationResult] = useState<{ registrationId: string; waitlisted: boolean; sessionName: string } | null>(null);
+  const [addingNewCamper, setAddingNewCamper] = useState(false);
 
-  const { register, handleSubmit, formState: { errors } } = useForm<FormData>({
-    resolver: zodResolver(schema),
-  });
-
-  const onSubmit = async (data: FormData) => {
-    setLoading(true);
-    setError(null);
-
-    const res = await fetch("/api/auth/register", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: data.name, email: data.email, password: data.password }),
-    });
-
-    const json = await res.json();
-    if (!res.ok) {
-      setError(json.error || "Registration failed");
-      setLoading(false);
-    } else {
-      setSuccess(true);
-    }
-  };
-
-  if (success) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-jubilee-cream p-4">
-        <div className="w-full max-w-md">
-          <div className="bg-white rounded-2xl shadow-lg p-8 text-center">
-            <div className="text-4xl mb-4">✅</div>
-            <h2 className="text-xl font-semibold text-jubilee-navy mb-2">Account Created!</h2>
-            <p className="text-gray-600 mb-4">
-              Check your email to verify your account, then sign in to link your camper.
-            </p>
-            <Link href="/login" className="inline-block bg-jubilee-navy text-white px-6 py-2.5 rounded-lg font-medium hover:bg-jubilee-gold transition-colors">
-              Go to Sign In
-            </Link>
-          </div>
-        </div>
-      </div>
-    );
+  async function handleAccountComplete(u: { id: string; email: string; name: string }) {
+    setUser(u);
+    try {
+      const supabase = createClient();
+      const { data } = await supabase.from("users").select("*").eq("id", u.id).single();
+      setParentProfileData(data);
+    } catch {}
+    setStep(2);
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-jubilee-cream p-4">
-      <div className="w-full max-w-md">
+    <div className="min-h-screen bg-jubilee-cream">
+      <div className="max-w-2xl mx-auto px-4 py-8">
         <div className="text-center mb-8">
-          <div className="font-display font-black text-3xl"><span className="text-jubilee-gold">camp</span> <span className="text-jubilee-navy">jubilee</span></div>
-          <p className="text-jubilee-navy/50 text-xs tracking-widest uppercase mt-1">Rest. Restore. Rejoice.</p>
+          <Link href="/" className="inline-block">
+            <span className="font-display font-black text-3xl">
+              <span className="text-jubilee-gold">camp</span>
+              <span className="text-jubilee-navy"> jubilee</span>
+            </span>
+          </Link>
+          <p className="text-gray-500 text-sm mt-1">Camp Registration</p>
         </div>
 
-        <div className="bg-white rounded-2xl shadow-lg p-8">
-          <h2 className="text-xl font-semibold text-jubilee-navy mb-6">Create Account</h2>
-
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Full Name</label>
-              <input
-                {...register("name")}
-                className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-jubilee-gold focus:border-transparent"
-                placeholder="Jane Smith"
-              />
-              {errors.name && <p className="text-red-500 text-xs mt-1">{errors.name.message}</p>}
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
-              <input
-                {...register("email")}
-                type="email"
-                className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-jubilee-gold focus:border-transparent"
-                placeholder="you@example.com"
-              />
-              {errors.email && <p className="text-red-500 text-xs mt-1">{errors.email.message}</p>}
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Password</label>
-              <input
-                {...register("password")}
-                type="password"
-                className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-jubilee-gold focus:border-transparent"
-                placeholder="••••••••"
-              />
-              {errors.password && <p className="text-red-500 text-xs mt-1">{errors.password.message}</p>}
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Confirm Password</label>
-              <input
-                {...register("confirmPassword")}
-                type="password"
-                className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-jubilee-gold focus:border-transparent"
-                placeholder="••••••••"
-              />
-              {errors.confirmPassword && <p className="text-red-500 text-xs mt-1">{errors.confirmPassword.message}</p>}
-            </div>
-
-            {error && (
-              <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
-                {error}
+        {/* Progress indicator */}
+        <div className="flex items-center mb-8">
+          {STEP_LABELS.map((label, i) => {
+            const stepNum = i + 1;
+            const isCompleted = step > stepNum;
+            const isActive = step === stepNum;
+            return (
+              <div key={i} className="flex items-center flex-1 last:flex-none">
+                <div className="flex flex-col items-center">
+                  <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold transition-colors ${isCompleted ? "bg-green-500 text-white" : isActive ? "bg-jubilee-navy text-white" : "bg-gray-200 text-gray-500"}`}>
+                    {isCompleted ? "✓" : stepNum}
+                  </div>
+                  <span className="hidden md:block text-xs mt-1 font-medium text-gray-500 whitespace-nowrap">{label}</span>
+                </div>
+                {i < STEP_LABELS.length - 1 && (
+                  <div className={`flex-1 h-0.5 mx-1 ${step > stepNum ? "bg-green-500" : "bg-gray-200"}`} />
+                )}
               </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full bg-jubilee-navy text-white py-2.5 px-4 rounded-lg font-medium hover:bg-jubilee-gold transition-colors disabled:opacity-50"
-            >
-              {loading ? "Creating account..." : "Create Account"}
-            </button>
-          </form>
-
-          <p className="mt-6 text-center text-sm text-gray-500">
-            Already have an account?{" "}
-            <Link href="/login" className="text-jubilee-navy font-medium hover:underline">
-              Sign in
-            </Link>
-          </p>
+            );
+          })}
         </div>
+
+        <div className="bg-white rounded-2xl shadow-sm p-6">
+          <h2 className="text-lg font-bold text-jubilee-navy mb-5">{STEP_LABELS[step - 1]}</h2>
+
+          {step === 1 && (
+            <StepAccount onComplete={handleAccountComplete} />
+          )}
+
+          {step === 2 && user && (
+            <StepParentProfile
+              userId={user.id}
+              initialData={parentProfileData}
+              onComplete={() => setStep(3)}
+            />
+          )}
+
+          {step === 3 && user && (
+            addingNewCamper ? (
+              <StepCamperProfile
+                parentId={user.id}
+                onComplete={(p) => {
+                  setSelectedCamperProfile(p);
+                  setAddingNewCamper(false);
+                  setStep(4);
+                }}
+                onBack={() => setAddingNewCamper(false)}
+              />
+            ) : (
+              <StepCamperSelect
+                parentId={user.id}
+                onSelect={(p) => {
+                  setSelectedCamperProfile(p);
+                  setStep(4);
+                }}
+                onAddNew={() => setAddingNewCamper(true)}
+              />
+            )
+          )}
+
+          {step === 4 && selectedCamperProfile && (
+            <StepSessionDetails
+              camperProfile={selectedCamperProfile}
+              onComplete={(r) => {
+                setRegistrationResult(r);
+                setStep(5);
+              }}
+              onBack={() => setStep(3)}
+            />
+          )}
+
+          {step === 5 && registrationResult && user && (
+            <StepWaivers
+              registrationId={registrationResult.registrationId}
+              parentName={user.name}
+              onComplete={() => setStep(6)}
+              onBack={() => setStep(4)}
+            />
+          )}
+
+          {step === 6 && registrationResult && user && selectedCamperProfile && (
+            <StepPayment
+              registrationId={registrationResult.registrationId}
+              camperName={selectedCamperProfile.first_name}
+              sessionName={registrationResult.sessionName}
+              parentId={user.id}
+              waitlisted={registrationResult.waitlisted}
+              onBack={() => setStep(5)}
+            />
+          )}
+        </div>
+
+        <p className="text-center text-xs text-gray-400 mt-4">
+          Questions? <a href="mailto:info@campjubilee.org" className="hover:underline">info@campjubilee.org</a>
+        </p>
       </div>
     </div>
   );

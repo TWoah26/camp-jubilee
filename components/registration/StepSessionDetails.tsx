@@ -1,0 +1,157 @@
+"use client";
+import { useEffect, useState } from "react";
+
+interface Props {
+  camperProfile: { id: string; first_name: string; last_name: string; gender: string };
+  onComplete: (result: { registrationId: string; waitlisted: boolean; sessionName: string }) => void;
+  onBack: () => void;
+}
+
+export default function StepSessionDetails({ camperProfile, onComplete, onBack }: Props) {
+  const [sessions, setSessions] = useState<any[]>([]);
+  const [sessionsLoading, setSessionsLoading] = useState(true);
+  const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
+  const [gradeCompleted, setGradeCompleted] = useState("");
+  const [tshirtSize, setTshirtSize] = useState("");
+  const [cabinMateRequest, setCabinMateRequest] = useState("");
+  const [tuitionCommitment, setTuitionCommitment] = useState("full");
+  const [otherAmount, setOtherAmount] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch("/api/register/sessions")
+      .then(r => r.json())
+      .then(d => setSessions(d.sessions ?? []))
+      .finally(() => setSessionsLoading(false));
+  }, []);
+
+  const inputCls = "w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-jubilee-gold";
+
+  function spotsLabel(session: any) {
+    const isGirl = camperProfile.gender === "female";
+    const capacity = isGirl ? session.girls_capacity : session.boys_capacity;
+    const enrolled = isGirl ? session.girls_enrolled : session.boys_enrolled;
+    if (capacity === null || capacity === undefined) return null;
+    const spots = capacity - enrolled;
+    if (spots <= 0) return { text: "Waitlist only", color: "text-amber-600" };
+    return { text: `${spots} spot${spots !== 1 ? "s" : ""} available`, color: "text-green-600" };
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedSessionId || !gradeCompleted || !tshirtSize || !tuitionCommitment) {
+      setSubmitError("Please complete all required fields"); return;
+    }
+    setSubmitError(null); setLoading(true);
+    try {
+      const res = await fetch("/api/register/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          camper_profile_id: camperProfile.id,
+          session_id: selectedSessionId,
+          grade_completed: parseInt(gradeCompleted),
+          tshirt_size: tshirtSize,
+          cabin_mate_request: cabinMateRequest,
+          tuition_commitment: tuitionCommitment,
+          tuition_commitment_amount: tuitionCommitment === "other" ? parseFloat(otherAmount) || null : null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) { setSubmitError(data.error ?? "Failed to save"); return; }
+      const session = sessions.find(s => s.id === selectedSessionId);
+      onComplete({ registrationId: data.registration.id, waitlisted: data.waitlisted, sessionName: session?.name ?? "" });
+    } catch {
+      setSubmitError("An unexpected error occurred");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-5">
+      <div>
+        <p className="text-xs font-semibold text-jubilee-navy uppercase tracking-wider mb-3">Select a Session</p>
+        {sessionsLoading ? (
+          <div className="space-y-3">{[0, 1].map(i => <div key={i} className="h-20 bg-gray-100 rounded-xl animate-pulse" />)}</div>
+        ) : (
+          <div className="space-y-3">
+            {sessions.map(session => {
+              const spotsInfo = spotsLabel(session);
+              const selected = selectedSessionId === session.id;
+              return (
+                <button
+                  key={session.id}
+                  type="button"
+                  onClick={() => setSelectedSessionId(session.id)}
+                  className={`w-full text-left p-4 rounded-xl border-2 transition-colors ${selected ? "border-jubilee-navy bg-jubilee-navy/5" : "border-gray-200 hover:border-jubilee-gold"}`}
+                >
+                  <p className="font-semibold text-jubilee-navy">{session.name}</p>
+                  <p className="text-sm text-gray-500">{session.start_date} – {session.end_date}</p>
+                  {spotsInfo && <p className={`text-xs font-medium mt-1 ${spotsInfo.color}`}>{spotsInfo.text}</p>}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {selectedSessionId && (
+        <>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Grade Completed <span className="text-red-500">*</span></label>
+              <select className={inputCls} value={gradeCompleted} onChange={e => setGradeCompleted(e.target.value)} required>
+                <option value="">Select…</option>
+                <option value="6">6th Grade Completed</option>
+                <option value="7">7th Grade Completed</option>
+                <option value="8">8th Grade Completed</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">T-Shirt Size <span className="text-red-500">*</span></label>
+              <select className={inputCls} value={tshirtSize} onChange={e => setTshirtSize(e.target.value)} required>
+                <option value="">Select…</option>
+                {["YS","YM","YL","AS","AM","AL","AXL"].map(s => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </div>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Cabin Mate Request</label>
+            <textarea className={inputCls + " resize-none"} rows={2} value={cabinMateRequest} onChange={e => setCabinMateRequest(e.target.value)} placeholder="Up to 3 names. They don't need to be registered yet — list them anyway." />
+          </div>
+
+          <div className="border border-gray-200 rounded-xl p-4">
+            <p className="text-xs font-semibold text-jubilee-navy uppercase tracking-wider mb-2">Tuition</p>
+            <p className="text-sm text-gray-600 mb-3">Our goal is to make camp accessible for all. Camp costs $575 per camper. Pay what your finances allow — even $50 secures a spot.</p>
+            <div className="space-y-2">
+              {[
+                { value: "full", label: "$575 — Full cost per camper" },
+                { value: "double", label: "$1,150 — Full cost + a donation for another camper" },
+                { value: "deposit_only", label: "$50 — Bunk deposit only (scholarship)" },
+                { value: "other", label: "Other amount" },
+              ].map(opt => (
+                <label key={opt.value} className="flex items-center gap-2 cursor-pointer">
+                  <input type="radio" name="tuition" value={opt.value} checked={tuitionCommitment === opt.value} onChange={() => setTuitionCommitment(opt.value)} className="accent-jubilee-navy" />
+                  <span className="text-sm">{opt.label}</span>
+                </label>
+              ))}
+              {tuitionCommitment === "other" && (
+                <input className={inputCls + " mt-2"} type="number" min="50" step="25" placeholder="Enter amount ($)" value={otherAmount} onChange={e => setOtherAmount(e.target.value)} />
+              )}
+            </div>
+          </div>
+        </>
+      )}
+
+      {submitError && <p className="text-red-600 text-sm">{submitError}</p>}
+      <div className="flex gap-3">
+        <button type="button" onClick={onBack} className="flex-1 border border-gray-300 text-gray-700 py-2.5 rounded-lg font-medium hover:bg-gray-50 transition-colors">← Back</button>
+        <button type="submit" disabled={loading || !selectedSessionId} className="flex-1 bg-jubilee-navy text-white py-2.5 rounded-lg font-medium hover:bg-jubilee-gold disabled:opacity-50 transition-colors">
+          {loading ? "Saving…" : "Continue to Waivers →"}
+        </button>
+      </div>
+    </form>
+  );
+}
