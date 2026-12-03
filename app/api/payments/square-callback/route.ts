@@ -148,6 +148,56 @@ export async function GET(req: Request) {
         return NextResponse.redirect(new URL("/payments?error=callback_failed", BASE_URL));
       }
 
+    } else if (type === "registration_deposit_multi") {
+      const registrationIdsParam = searchParams.get("registration_ids") ?? "";
+      const registrationIds = registrationIdsParam.split(",").filter(Boolean);
+      if (!registrationIds.length) {
+        return NextResponse.redirect(new URL("/dashboard?error=invalid_callback", BASE_URL));
+      }
+
+      const now = new Date().toISOString();
+      const { buildScheduledEmailDates } = await import("@/lib/email");
+
+      for (const registrationId of registrationIds) {
+        const { data: existingReg } = await supabase
+          .from("registrations")
+          .select("id")
+          .eq("id", registrationId)
+          .eq("deposit_paid", true)
+          .single();
+        if (existingReg) continue;
+
+        await supabase
+          .from("registrations")
+          .update({ deposit_paid: true, deposit_paid_at: now, status: "confirmed", square_order_id: orderId })
+          .eq("id", registrationId);
+
+        const { data: reg } = await supabase
+          .from("registrations")
+          .select("*, session:sessions(name, start_date, end_date), submitted_by_user:users!submitted_by(name, email)")
+          .eq("id", registrationId)
+          .single();
+
+        if (reg?.submitted_by_user?.email && reg?.session) {
+          const scheduledDates = buildScheduledEmailDates(reg.session.start_date);
+          const emailRows = [
+            { template_key: "registration_confirmed", send_at: now },
+            ...Object.entries(scheduledDates).map(([key, date]) => ({
+              template_key: key,
+              send_at: (date as Date).toISOString(),
+            })),
+          ].map(row => ({
+            ...row,
+            registration_id: registrationId,
+            recipient_email: reg.submitted_by_user.email,
+            status: "pending" as const,
+          }));
+          await supabase.from("scheduled_emails").insert(emailRows);
+        }
+      }
+
+      return NextResponse.redirect(new URL("/dashboard?registered=1", BASE_URL));
+
     } else if (type === "registration_deposit") {
       const registrationId = searchParams.get("registration_id");
       if (!registrationId) {

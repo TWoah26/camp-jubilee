@@ -12,7 +12,11 @@ export async function POST(req: Request) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const { code, registration_id } = await req.json();
+  const { code, registration_id, registration_ids } = await req.json();
+
+  // Support both single (from camper profile page) and multi (from cart)
+  const ids: string[] = registration_ids ?? (registration_id ? [registration_id] : []);
+  if (!ids.length) return NextResponse.json({ error: "No registrations provided" }, { status: 400 });
 
   const discount = PROMO_CODES[String(code).toUpperCase()];
   if (discount === undefined) {
@@ -24,53 +28,53 @@ export async function POST(req: Request) {
   }
 
   const admin = await createAdminClient();
-
-  // Idempotency check
-  const { data: existing } = await admin
-    .from("registrations")
-    .select("id, deposit_paid")
-    .eq("id", registration_id)
-    .single();
-
-  if (!existing) return NextResponse.json({ error: "Registration not found" }, { status: 404 });
-  if (existing.deposit_paid) return NextResponse.json({ ok: true });
-
   const now = new Date().toISOString();
-  const { error: updateError } = await admin
-    .from("registrations")
-    .update({ deposit_paid: true, deposit_paid_at: now, status: "confirmed" })
-    .eq("id", registration_id);
 
-  if (updateError) {
-    return NextResponse.json({ error: updateError.message }, { status: 500 });
-  }
+  for (const id of ids) {
+    const { data: existing } = await admin
+      .from("registrations")
+      .select("id, deposit_paid")
+      .eq("id", id)
+      .single();
 
-  // Schedule emails same as Square callback
-  const { data: reg } = await admin
-    .from("registrations")
-    .select("*, session:sessions(name, start_date, end_date), submitted_by_user:users!submitted_by(name, email)")
-    .eq("id", registration_id)
-    .single();
+    if (!existing) continue;
+    if (existing.deposit_paid) continue;
 
-  if (reg?.submitted_by_user?.email && reg?.session) {
-    try {
-      const { buildScheduledEmailDates } = await import("@/lib/email");
-      const scheduledDates = buildScheduledEmailDates(reg.session.start_date);
-      const emailRows = [
-        { template_key: "registration_confirmed", send_at: now },
-        ...Object.entries(scheduledDates).map(([key, date]) => ({
-          template_key: key,
-          send_at: (date as Date).toISOString(),
-        })),
-      ].map(row => ({
-        ...row,
-        registration_id,
-        recipient_email: reg.submitted_by_user.email,
-        status: "pending" as const,
-      }));
-      await admin.from("scheduled_emails").insert(emailRows);
-    } catch {
-      // Email scheduling failure shouldn't block confirmation
+    const { error: updateError } = await admin
+      .from("registrations")
+      .update({ deposit_paid: true, deposit_paid_at: now, status: "confirmed" })
+      .eq("id", id);
+
+    if (updateError) {
+      return NextResponse.json({ error: updateError.message }, { status: 500 });
+    }
+
+    const { data: reg } = await admin
+      .from("registrations")
+      .select("*, session:sessions(name, start_date, end_date), submitted_by_user:users!submitted_by(name, email)")
+      .eq("id", id)
+      .single();
+
+    if (reg?.submitted_by_user?.email && reg?.session) {
+      try {
+        const { buildScheduledEmailDates } = await import("@/lib/email");
+        const scheduledDates = buildScheduledEmailDates(reg.session.start_date);
+        const emailRows = [
+          { template_key: "registration_confirmed", send_at: now },
+          ...Object.entries(scheduledDates).map(([key, date]) => ({
+            template_key: key,
+            send_at: (date as Date).toISOString(),
+          })),
+        ].map(row => ({
+          ...row,
+          registration_id: id,
+          recipient_email: reg.submitted_by_user.email,
+          status: "pending" as const,
+        }));
+        await admin.from("scheduled_emails").insert(emailRows);
+      } catch {
+        // Email scheduling failure shouldn't block confirmation
+      }
     }
   }
 

@@ -13,26 +13,39 @@ export async function POST(req: Request) {
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const body = await req.json();
-  const { registration_id, parent_id, camper_name, session_name, deposit_amount = 5000 } = body;
+  const { parent_id, registrations, deposit_amount = 5000 } = body;
+
+  // Normalize: support both single (legacy) and multi-camper payloads
+  const items: { registration_id: string; camper_name: string; session_name: string }[] =
+    registrations ?? [
+      {
+        registration_id: body.registration_id,
+        camper_name: body.camper_name,
+        session_name: body.session_name,
+      },
+    ];
+
+  const idempotencyKey = `${parent_id}-reg-${items.map(i => i.registration_id).join("-")}`;
+  const registrationIds = items.map(i => i.registration_id).join(",");
 
   try {
     const response = await squareClient.checkout.paymentLinks.create({
-      idempotencyKey: `${parent_id}-reg-${registration_id}`,
+      idempotencyKey,
       order: {
         locationId: process.env.SQUARE_LOCATION_ID!,
-        lineItems: [{
-          name: `Camp Jubilee Deposit – ${camper_name} (${session_name})`,
+        lineItems: items.map(item => ({
+          name: `Camp Jubilee Deposit – ${item.camper_name} (${item.session_name})`,
           quantity: "1",
           basePriceMoney: { amount: BigInt(deposit_amount), currency: "USD" },
-        }],
+        })),
         metadata: {
           type: "registration_deposit",
-          registration_id,
+          registration_ids: registrationIds,
           parent_id,
         },
       },
       checkoutOptions: {
-        redirectUrl: `${process.env.NEXT_PUBLIC_APP_URL}/api/payments/square-callback?type=registration_deposit&registration_id=${registration_id}&parent_id=${parent_id}`,
+        redirectUrl: `${process.env.NEXT_PUBLIC_APP_URL}/api/payments/square-callback?type=registration_deposit_multi&registration_ids=${encodeURIComponent(registrationIds)}&parent_id=${parent_id}`,
       },
     });
     return NextResponse.json({ payment_link: response.paymentLink?.url });
