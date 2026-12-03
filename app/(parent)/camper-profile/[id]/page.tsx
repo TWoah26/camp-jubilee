@@ -3,7 +3,8 @@ import { createClient } from "@/lib/supabase/server";
 import AppShell from "@/components/AppShell";
 import CamperProfilePage from "@/components/CamperProfilePage";
 
-export default async function CamperProfileRoute({ params }: { params: { id: string } }) {
+export default async function CamperProfileRoute({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
@@ -16,7 +17,7 @@ export default async function CamperProfileRoute({ params }: { params: { id: str
     .from("parent_camper_profile_links")
     .select("id")
     .eq("parent_id", user.id)
-    .eq("camper_profile_id", params.id)
+    .eq("camper_profile_id", id)
     .single();
 
   if (!link) redirect("/dashboard");
@@ -24,7 +25,7 @@ export default async function CamperProfileRoute({ params }: { params: { id: str
   const { data: camper } = await supabase
     .from("camper_profiles")
     .select("*, medications(*), registrations(*, session:sessions(id, name, start_date, end_date))")
-    .eq("id", params.id)
+    .eq("id", id)
     .single();
 
   if (!camper) redirect("/dashboard");
