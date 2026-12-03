@@ -7,6 +7,7 @@ import type { Camper, Session, ParentCamperLink } from "@/types";
 import UnlinkCamperButton from "@/components/UnlinkCamperButton";
 import NotificationPrompt from "@/components/NotificationPrompt";
 import NotificationsSeenMarker from "@/components/NotificationsSeenMarker";
+import CartBanner from "@/components/CartBanner";
 
 export default async function DashboardPage() {
   const supabase = await createClient();
@@ -99,6 +100,7 @@ export default async function DashboardPage() {
     <AppShell role={profile.role} userName={profile.name}>
       <NotificationsSeenMarker />
       <div className="space-y-6">
+        <CartBanner />
         <div>
           <h1 className="text-2xl font-bold text-jubilee-navy">Welcome back, {profile.name.split(" ")[0]}!</h1>
           {session && (

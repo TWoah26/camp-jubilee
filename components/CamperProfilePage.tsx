@@ -3,7 +3,8 @@ import { useState } from "react";
 import Link from "next/link";
 import StepSessionDetails from "@/components/registration/StepSessionDetails";
 import StepWaivers from "@/components/registration/StepWaivers";
-import StepPayment from "@/components/registration/StepPayment";
+import CartCheckout from "@/components/registration/CartCheckout";
+import { addToCart } from "@/lib/registration-cart";
 
 interface Props {
   camper: any;
@@ -11,7 +12,7 @@ interface Props {
   parentName: string;
 }
 
-type RegistrationStep = "idle" | "session" | "waivers" | "payment" | "done";
+type RegistrationStep = "idle" | "session" | "waivers" | "cart";
 
 export default function CamperProfilePage({ camper, parentId, parentName }: Props) {
   const [editing, setEditing] = useState(false);
@@ -33,6 +34,17 @@ export default function CamperProfilePage({ camper, parentId, parentName }: Prop
 
   const [regStep, setRegStep] = useState<RegistrationStep>("idle");
   const [regResult, setRegResult] = useState<{ registrationId: string; waitlisted: boolean; sessionName: string } | null>(null);
+
+  function handleWaiversComplete() {
+    if (!regResult) return;
+    addToCart({
+      registrationId: regResult.registrationId,
+      camperName: `${camper.first_name} ${camper.last_name}`,
+      sessionName: regResult.sessionName,
+      waitlisted: regResult.waitlisted,
+    });
+    setRegStep("cart");
+  }
 
   const inputCls = "w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-jubilee-gold";
   const labelCls = "block text-xs font-medium text-gray-500 mb-1";
@@ -211,23 +223,16 @@ export default function CamperProfilePage({ camper, parentId, parentName }: Prop
           <StepWaivers
             registrationId={regResult.registrationId}
             parentName={parentName}
-            onComplete={() => setRegStep("payment")}
+            onComplete={handleWaiversComplete}
             onBack={() => setRegStep("session")}
           />
         </div>
       )}
 
-      {regStep === "payment" && regResult && (
+      {regStep === "cart" && (
         <div className="bg-white rounded-2xl shadow p-6">
-          <h2 className="font-semibold text-jubilee-navy mb-4">Payment</h2>
-          <StepPayment
-            registrationId={regResult.registrationId}
-            camperName={camper.first_name}
-            sessionName={regResult.sessionName}
-            parentId={parentId}
-            waitlisted={regResult.waitlisted}
-            onBack={() => setRegStep("waivers")}
-          />
+          <h2 className="font-semibold text-jubilee-navy mb-4">Review & Pay</h2>
+          <CartCheckout parentId={parentId} />
         </div>
       )}
     </div>
