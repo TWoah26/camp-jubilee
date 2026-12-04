@@ -77,7 +77,9 @@ export default async function AdminDashboard() {
             <div className="flex items-baseline gap-3">
               <h2 className="text-xl font-bold">{session.name}</h2>
               {session.start_date && session.end_date && (
-                <span className="text-sm text-white/60">{session.start_date} – {session.end_date}</span>
+                <span className="text-sm text-white/60">
+                  {session.start_date.slice(5,7)}/{session.start_date.slice(8,10)}/{session.start_date.slice(2,4)} – {session.end_date.slice(5,7)}/{session.end_date.slice(8,10)}/{session.end_date.slice(2,4)}
+                </span>
               )}
             </div>
             <div className="flex flex-wrap gap-4 mt-2 text-sm">
