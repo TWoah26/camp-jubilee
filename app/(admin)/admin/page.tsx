@@ -74,7 +74,12 @@ export default async function AdminDashboard() {
         {session ? (
           <div className="bg-jubilee-navy rounded-2xl p-5 text-white">
             <p className="text-jubilee-gold text-sm">{selectedSessionId ? "Selected Session" : "Active Session"}</p>
-            <h2 className="text-xl font-bold">{session.name}</h2>
+            <div className="flex items-baseline gap-3">
+              <h2 className="text-xl font-bold">{session.name}</h2>
+              {session.start_date && session.end_date && (
+                <span className="text-sm text-white/60">{session.start_date} – {session.end_date}</span>
+              )}
+            </div>
             <div className="flex flex-wrap gap-4 mt-2 text-sm">
               <span>Messaging: {session.is_active ? "✅ Open" : "🔒 Closed"}</span>
               <span>Cabin Info: {session.show_cabin_info ? "✅ Visible" : "🔒 Hidden"}</span>
