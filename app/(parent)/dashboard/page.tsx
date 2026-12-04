@@ -68,14 +68,9 @@ export default async function DashboardPage() {
   }
 
   // Only show announcements scoped to the current active session
-  const updatesQuery = supabase
-    .from("announcements")
-    .select("*")
-    .order("created_at", { ascending: false })
-    .limit(5);
-  if (session) updatesQuery.eq("session_id", session.id);
-  else updatesQuery.is("session_id", null);
-  const { data: updates } = await updatesQuery;
+  const { data: updates } = await (session
+    ? supabase.from("announcements").select("*").eq("session_id", session.id).order("created_at", { ascending: false }).limit(5)
+    : supabase.from("announcements").select("*").is("session_id", null).order("created_at", { ascending: false }).limit(5));
 
   // Campers registered via the new registration system
   const { data: profileLinks } = await supabase
