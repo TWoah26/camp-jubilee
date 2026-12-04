@@ -21,6 +21,7 @@ export interface Session {
   tuition_amount: number;
   tuition_due_date: string | null;
   session_closed: boolean;
+  archived: boolean;
   created_at: string;
 }
 

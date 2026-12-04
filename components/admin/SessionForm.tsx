@@ -7,12 +7,14 @@ import { formatCurrency } from "@/lib/utils";
 interface SessionStat { revenue: number; camperCount: number }
 interface Props {
   sessions: Session[];
+  archivedSessions?: Session[];
   sessionStats?: Record<string, SessionStat>;
 }
 
-export default function SessionForm({ sessions, sessionStats = {} }: Props) {
+export default function SessionForm({ sessions, archivedSessions = [], sessionStats = {} }: Props) {
   const [loading, setLoading] = useState<string | null>(null);
   const [showNew, setShowNew] = useState(false);
+  const [showArchives, setShowArchives] = useState(false);
   const [form, setForm] = useState({ name: "", start_date: "", end_date: "", deposit_amount: "", tuition_amount: "", deposit_due_date: "", tuition_due_date: "" });
   const [depositDueWithReg, setDepositDueWithReg] = useState(true);
 
@@ -34,6 +36,21 @@ export default function SessionForm({ sessions, sessionStats = {} }: Props) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ session_id: sessionId }),
+    });
+    setLoading(null);
+    window.location.reload();
+  };
+
+  const handleArchive = async (sessionId: string, archive: boolean) => {
+    const msg = archive
+      ? "Archive this session? It will be hidden from the active list."
+      : "Unarchive this session? It will appear in your active list again.";
+    if (!confirm(msg)) return;
+    setLoading(`${sessionId}-archive`);
+    await fetch("/api/admin/session/archive", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ session_id: sessionId, archived: archive }),
     });
     setLoading(null);
     window.location.reload();
@@ -124,9 +141,62 @@ export default function SessionForm({ sessions, sessionStats = {} }: Props) {
             >
               {loading === `${s.id}-show_cabin_info` ? "..." : s.show_cabin_info ? "Hide Cabin Info" : "Reveal Cabin Info"}
             </button>
+            <button
+              onClick={() => handleArchive(s.id, true)}
+              disabled={loading !== null}
+              className="px-4 py-2 rounded-lg text-sm font-medium transition-colors bg-gray-100 text-gray-600 hover:bg-gray-200"
+            >
+              {loading === `${s.id}-archive` ? "..." : "Archive"}
+            </button>
           </div>
         </div>
       ))}
+
+      {archivedSessions.length > 0 && (
+        <div>
+          <button
+            onClick={() => setShowArchives(!showArchives)}
+            className="w-full bg-gray-100 rounded-2xl p-4 text-gray-600 font-medium hover:bg-gray-200 transition-colors text-left flex items-center justify-between"
+          >
+            <span>📦 Archived Sessions ({archivedSessions.length})</span>
+            <span>{showArchives ? "▲" : "▼"}</span>
+          </button>
+          {showArchives && (
+            <div className="mt-3 space-y-3">
+              {archivedSessions.map(s => (
+                <div key={s.id} className="bg-white rounded-2xl shadow p-5 opacity-70">
+                  <div className="flex justify-between items-start mb-2">
+                    <div>
+                      <h3 className="font-semibold text-jubilee-navy text-lg">{s.name}</h3>
+                      <p className="text-sm text-gray-500">{s.start_date} – {s.end_date}</p>
+                    </div>
+                    <span className="bg-gray-200 text-gray-500 text-xs px-2 py-1 rounded-full">Archived</span>
+                  </div>
+                  {sessionStats[s.id] && (
+                    <div className="flex gap-4 mb-3 text-sm">
+                      <div className="bg-jubilee-green/10 rounded-lg px-3 py-2">
+                        <p className="text-xs text-gray-500">Enrolled</p>
+                        <p className="font-semibold text-jubilee-green">{sessionStats[s.id].camperCount} camper{sessionStats[s.id].camperCount !== 1 ? "s" : ""}</p>
+                      </div>
+                      <div className="bg-jubilee-navy/10 rounded-lg px-3 py-2">
+                        <p className="text-xs text-gray-500">Fees Collected</p>
+                        <p className="font-semibold text-jubilee-navy">{formatCurrency(sessionStats[s.id].revenue)}</p>
+                      </div>
+                    </div>
+                  )}
+                  <button
+                    onClick={() => handleArchive(s.id, false)}
+                    disabled={loading !== null}
+                    className="px-4 py-2 rounded-lg text-sm font-medium bg-jubilee-navy/10 text-jubilee-navy hover:bg-jubilee-navy/20 transition-colors"
+                  >
+                    {loading === `${s.id}-archive` ? "..." : "Unarchive"}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       <button
         onClick={() => setShowNew(!showNew)}

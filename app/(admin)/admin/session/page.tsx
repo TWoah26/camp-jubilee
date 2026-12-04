@@ -16,8 +16,10 @@ export default async function AdminSessionPage() {
     .order("start_date", { ascending: true });
 
   const today = new Date().toISOString().slice(0, 10);
-  const upcoming = (rawSessions ?? []).filter(s => !s.session_closed && s.end_date >= today);
-  const past = (rawSessions ?? []).filter(s => s.session_closed || s.end_date < today);
+  const active = (rawSessions ?? []).filter(s => !s.archived);
+  const archived = (rawSessions ?? []).filter(s => s.archived);
+  const upcoming = active.filter(s => !s.session_closed && s.end_date >= today);
+  const past = active.filter(s => s.session_closed || s.end_date < today);
   const sessions = [...upcoming, ...past];
 
   // Per-session enrollment and revenue from tuition_payments
@@ -45,7 +47,7 @@ export default async function AdminSessionPage() {
     <AppShell role={profile.role} userName={profile.name}>
       <div className="space-y-6">
         <h1 className="text-2xl font-bold text-jubilee-green-dark">Session Management</h1>
-        <SessionForm sessions={sessions ?? []} sessionStats={sessionStats} />
+        <SessionForm sessions={sessions ?? []} archivedSessions={archived ?? []} sessionStats={sessionStats} />
       </div>
     </AppShell>
   );
