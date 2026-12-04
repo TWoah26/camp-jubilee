@@ -35,6 +35,7 @@ const adminLinks = [
   { href: "/admin/store", label: "Camp Store", icon: "🛍️" },
   { href: "/admin/competition", label: "Color War", icon: "🏆" },
   { href: "/admin/finances", label: "Finances", icon: "💰" },
+  { href: "/admin/staff", label: "Staff", icon: "🙋" },
   { href: "/admin/session", label: "Session", icon: "⚙️" },
   { href: "/admin/info", label: "Info Pages", icon: "📝" },
   { href: "/admin/users", label: "Users", icon: "👥" },
