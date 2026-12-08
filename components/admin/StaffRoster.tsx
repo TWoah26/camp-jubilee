@@ -39,6 +39,7 @@ export default function StaffRoster({ staffUsers, enrolledIds, activeSession, se
   const [enrolled, setEnrolled] = useState<Set<string>>(new Set(enrolledIds));
   const [loading, setLoading] = useState<string | null>(null);
   const [selectedSessionId, setSelectedSessionId] = useState(activeSession?.id ?? "");
+  const [showAdd, setShowAdd] = useState(false);
 
   const session = sessions.find(s => s.id === selectedSessionId) ?? activeSession;
 
@@ -65,6 +66,7 @@ export default function StaffRoster({ staffUsers, enrolledIds, activeSession, se
 
   async function handleSessionChange(sessionId: string) {
     setSelectedSessionId(sessionId);
+    setShowAdd(false);
     if (!sessionId) { setEnrolled(new Set()); return; }
 
     const res = await fetch(`/api/admin/staff-sessions?session_id=${sessionId}`);
@@ -131,27 +133,35 @@ export default function StaffRoster({ staffUsers, enrolledIds, activeSession, se
             </div>
           )}
 
-          {/* Not yet checked in */}
+          {/* Add staff — collapsed by default */}
           {notCheckedIn.length > 0 && (
-            <div className="bg-white rounded-2xl shadow p-5">
-              <h3 className="font-semibold text-gray-500 mb-3">Not on roster ({notCheckedIn.length})</h3>
-              <div className="space-y-2">
-                {notCheckedIn.map(u => (
-                  <div key={u.id} className="flex items-center justify-between py-2 border-b last:border-0 opacity-60">
-                    <div>
-                      <p className="font-medium text-sm text-jubilee-navy">{u.name}</p>
-                      <p className="text-xs text-gray-400">{u.email} · <span className="capitalize">{ROLE_LABELS[u.role] ?? u.role}</span></p>
+            <div>
+              <button
+                onClick={() => setShowAdd(v => !v)}
+                className="w-full bg-white rounded-2xl shadow p-4 text-jubilee-navy font-medium hover:shadow-md transition-shadow text-left flex items-center justify-between"
+              >
+                <span>+ Add Staff to Roster ({notCheckedIn.length} not yet added)</span>
+                <span>{showAdd ? "▲" : "▼"}</span>
+              </button>
+              {showAdd && (
+                <div className="bg-white rounded-2xl shadow p-5 mt-2 space-y-2">
+                  {notCheckedIn.map(u => (
+                    <div key={u.id} className="flex items-center justify-between py-2 border-b last:border-0">
+                      <div>
+                        <p className="font-medium text-sm text-jubilee-navy">{u.name}</p>
+                        <p className="text-xs text-gray-400">{u.email} · <span className="capitalize">{ROLE_LABELS[u.role] ?? u.role}</span></p>
+                      </div>
+                      <button
+                        onClick={() => handleToggle(u.id)}
+                        disabled={loading === u.id}
+                        className="text-xs px-3 py-1.5 rounded-lg bg-jubilee-navy text-white hover:bg-jubilee-gold transition-colors"
+                      >
+                        {loading === u.id ? "..." : "Add to Roster"}
+                      </button>
                     </div>
-                    <button
-                      onClick={() => handleToggle(u.id)}
-                      disabled={loading === u.id}
-                      className="text-xs px-3 py-1.5 rounded-lg bg-jubilee-navy text-white hover:bg-jubilee-gold transition-colors"
-                    >
-                      {loading === u.id ? "..." : "Add to Roster"}
-                    </button>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
