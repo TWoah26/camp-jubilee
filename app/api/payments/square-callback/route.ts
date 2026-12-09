@@ -178,6 +178,14 @@ export async function GET(req: Request) {
           .eq("id", registrationId)
           .single();
 
+        // Sync to legacy campers table
+        try {
+          const { syncCamperFromRegistration } = await import("@/lib/sync-camper-from-registration");
+          await syncCamperFromRegistration(registrationId);
+        } catch (e) {
+          console.error("syncCamperFromRegistration failed:", e);
+        }
+
         if (reg?.submitted_by_user?.email && reg?.session) {
           const scheduledDates = buildScheduledEmailDates(reg.session.start_date);
           const emailRows = [
@@ -237,6 +245,14 @@ export async function GET(req: Request) {
         .select("*, session:sessions(name, start_date, end_date), submitted_by_user:users!submitted_by(name, email)")
         .eq("id", registrationId)
         .single();
+
+      // Sync to legacy campers table
+      try {
+        const { syncCamperFromRegistration } = await import("@/lib/sync-camper-from-registration");
+        await syncCamperFromRegistration(registrationId);
+      } catch (e) {
+        console.error("syncCamperFromRegistration failed:", e);
+      }
 
       if (reg?.submitted_by_user?.email && reg?.session) {
         const { buildScheduledEmailDates } = await import("@/lib/email");

@@ -55,6 +55,14 @@ export async function POST(req: Request) {
       .eq("id", id)
       .single();
 
+    // Sync camper to legacy system so in-camp tools see them
+    try {
+      const { syncCamperFromRegistration } = await import("@/lib/sync-camper-from-registration");
+      await syncCamperFromRegistration(id);
+    } catch (e) {
+      console.error("syncCamperFromRegistration failed:", e);
+    }
+
     if (reg?.submitted_by_user?.email && reg?.session) {
       try {
         const { buildScheduledEmailDates } = await import("@/lib/email");
