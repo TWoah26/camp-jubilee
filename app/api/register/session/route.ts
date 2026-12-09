@@ -21,6 +21,24 @@ export async function POST(req: Request) {
   if (sessionError || !session) return NextResponse.json({ error: "Session not found" }, { status: 404 });
   if (session.session_closed) return NextResponse.json({ error: "Session is closed" }, { status: 400 });
 
+  // Block re-registration if already confirmed or paid
+  const { data: existingReg } = await admin
+    .from("registrations")
+    .select("id, status")
+    .eq("camper_profile_id", camper_profile_id)
+    .eq("session_id", session_id)
+    .in("status", ["confirmed", "pending_payment", "waitlisted"])
+    .maybeSingle();
+
+  if (existingReg) {
+    const msg = existingReg.status === "confirmed"
+      ? "This camper is already registered for this session."
+      : existingReg.status === "waitlisted"
+      ? "This camper is already on the waitlist for this session."
+      : "This camper already has a pending registration for this session.";
+    return NextResponse.json({ error: msg, existing: true }, { status: 409 });
+  }
+
   const { data: camper } = await admin
     .from("camper_profiles")
     .select("gender")
@@ -47,7 +65,7 @@ export async function POST(req: Request) {
 
   const { data: registration, error: regError } = await admin
     .from("registrations")
-    .upsert({
+    .insert({
       camper_profile_id,
       session_id,
       submitted_by: user.id,
@@ -57,8 +75,7 @@ export async function POST(req: Request) {
       cabin_mate_request,
       tuition_commitment,
       tuition_commitment_amount,
-      updated_at: new Date().toISOString(),
-    }, { onConflict: "camper_profile_id,session_id" })
+    })
     .select()
     .single();
 

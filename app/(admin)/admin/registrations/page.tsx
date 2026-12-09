@@ -2,6 +2,7 @@ import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import AppShell from "@/components/AppShell";
 import SessionFilter from "@/components/admin/SessionFilter";
+import CancelRegistrationButton from "@/components/admin/CancelRegistrationButton";
 
 export const dynamic = "force-dynamic";
 
@@ -98,7 +99,7 @@ export default async function RegistrationsPage({
             <table className="w-full min-w-[800px] text-sm">
               <thead className="bg-gray-50 border-b border-gray-200">
                 <tr>
-                  {["Camper", "Parent", "Session", "Status", "Tuition", "Deposit", "Date"].map(h => (
+                  {["Camper", "Parent", "Session", "Status", "Tuition", "Deposit", "Date", ""].map(h => (
                     <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">{h}</th>
                   ))}
                 </tr>
@@ -132,6 +133,14 @@ export default async function RegistrationsPage({
                       </td>
                       <td className="px-4 py-3 text-gray-400 text-xs">
                         {new Date(reg.created_at).toLocaleDateString()}
+                      </td>
+                      <td className="px-4 py-3">
+                        <CancelRegistrationButton
+                          registrationId={reg.id}
+                          camperName={`${reg.camper_profile?.first_name} ${reg.camper_profile?.last_name}`}
+                          depositPaid={!!reg.deposit_paid}
+                          status={reg.status}
+                        />
                       </td>
                     </tr>
                   );
