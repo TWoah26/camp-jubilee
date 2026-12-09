@@ -1,6 +1,7 @@
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import AppShell from "@/components/AppShell";
+import SessionFilter from "@/components/admin/SessionFilter";
 
 export const dynamic = "force-dynamic";
 
@@ -74,19 +75,7 @@ export default async function RegistrationsPage({
       <div className="max-w-6xl mx-auto px-4 py-6">
         <div className="flex items-center justify-between mb-6">
           <h1 className="text-2xl font-bold text-jubilee-navy">Registrations</h1>
-          <form method="GET">
-            <select
-              name="session_id"
-              defaultValue={filterSessionId ?? ""}
-              onChange={(e: any) => e.target.form.submit()}
-              className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-jubilee-gold"
-            >
-              <option value="">All Sessions</option>
-              {(sessions ?? []).map((s: any) => (
-                <option key={s.id} value={s.id}>{s.name}</option>
-              ))}
-            </select>
-          </form>
+          <SessionFilter sessions={sessions ?? []} value={filterSessionId ?? ""} />
         </div>
 
         <div className="flex flex-wrap gap-3 mb-6">
