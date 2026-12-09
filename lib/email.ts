@@ -1,10 +1,18 @@
-import { Resend } from "resend";
+import nodemailer from "nodemailer";
 
-const FROM_ADDRESS = "Camp Jubilee <noreply@app.campjubilee.org>";
+const FROM_ADDRESS = "Camp Jubilee <timwolff@campjubilee.org>";
 
-function getResend() {
-  if (!process.env.RESEND_API_KEY) throw new Error("RESEND_API_KEY is not configured");
-  return new Resend(process.env.RESEND_API_KEY);
+function getTransporter() {
+  if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD) {
+    throw new Error("GMAIL_USER or GMAIL_APP_PASSWORD is not configured");
+  }
+  return nodemailer.createTransport({
+    service: "gmail",
+    auth: {
+      user: process.env.GMAIL_USER,
+      pass: process.env.GMAIL_APP_PASSWORD,
+    },
+  });
 }
 
 export interface EmailVars {
@@ -60,7 +68,7 @@ export async function sendEmail({
 </body>
 </html>`;
 
-  return getResend().emails.send({
+  return getTransporter().sendMail({
     from: FROM_ADDRESS,
     to,
     subject: renderedSubject,
