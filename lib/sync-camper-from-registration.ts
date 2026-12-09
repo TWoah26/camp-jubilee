@@ -36,7 +36,8 @@ export async function syncCamperFromRegistration(registrationId: string) {
 
   const profile = reg.camper_profile as any;
   const parentId = (reg as any).parent_link?.[0]?.parent_id ?? reg.submitted_by;
-  if (!profile || !parentId) return;
+  if (!profile) { console.error("syncCamperFromRegistration: no camper profile on registration", registrationId); return; }
+  if (!parentId) { console.error("syncCamperFromRegistration: no parent ID for registration", registrationId); return; }
 
   // Build medications summary string for the legacy field
   const meds = (profile.medications ?? []) as any[];

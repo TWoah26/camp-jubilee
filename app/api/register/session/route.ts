@@ -81,5 +81,14 @@ export async function POST(req: Request) {
 
   if (regError) return NextResponse.json({ error: regError.message }, { status: 500 });
 
+  // Create legacy camper record immediately so parent can add funds and
+  // in-camp tools see the camper right away (sync updates again on payment confirmation)
+  try {
+    const { syncCamperFromRegistration } = await import("@/lib/sync-camper-from-registration");
+    await syncCamperFromRegistration(registration.id);
+  } catch (e) {
+    console.error("syncCamperFromRegistration at registration failed:", e);
+  }
+
   return NextResponse.json({ success: true, registration, waitlisted: status === "waitlisted" });
 }
