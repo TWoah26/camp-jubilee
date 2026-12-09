@@ -24,7 +24,7 @@ export async function syncCamperFromRegistration(registrationId: string) {
         has_allergies, allergy_details, has_food_needs, food_needs_details,
         medications(name, dosage, frequency, notes)
       ),
-      parent_link:parent_camper_profile_links!inner(parent_id)
+      parent_link:parent_camper_profile_links(parent_id)
     `)
     .eq("id", registrationId)
     .single();
