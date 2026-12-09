@@ -44,12 +44,69 @@ export default async function AdminParentsPage() {
     lastSignInMap[u.id] = u.last_sign_in_at ?? null;
   }
 
+  // New-system families: parents who registered via the registration flow
+  const { data: newSystemLinks } = await supabase
+    .from("parent_camper_profile_links")
+    .select("parent_id, camper_profile:camper_profiles(first_name, last_name, registrations(status, session:sessions(name)))")
+    .order("created_at", { ascending: false });
+
+  // Group by parent_id and fetch their user record
+  const newParentIds = [...new Set((newSystemLinks ?? []).map((l: any) => l.parent_id))];
+  const { data: newParentUsers } = newParentIds.length > 0
+    ? await admin.from("users").select("id, name, email").in("id", newParentIds)
+    : { data: [] };
+
+  // Build new-system family map
+  const newFamilies = (newParentUsers ?? []).map((u: any) => ({
+    ...u,
+    lastSignIn: lastSignInMap[u.id] ?? null,
+    campers: (newSystemLinks ?? [])
+      .filter((l: any) => l.parent_id === u.id)
+      .map((l: any) => l.camper_profile)
+      .filter(Boolean),
+  }));
+
   return (
     <AppShell role={profile.role} userName={profile.name}>
       <div className="space-y-6">
         <h1 className="text-2xl font-bold text-jubilee-green-dark">
-          Parent Directory{selectedSessionId && sessions ? ` — ${sessions.find((s: any) => s.id === selectedSessionId)?.name ?? ""}` : ""}
+          Families{selectedSessionId && sessions ? ` — ${sessions.find((s: any) => s.id === selectedSessionId)?.name ?? ""}` : ""}
         </h1>
+
+        {/* New registration system families */}
+        {newFamilies.length > 0 && (
+          <div className="bg-white rounded-2xl shadow p-5">
+            <h2 className="font-semibold text-jubilee-navy mb-4">Registered Families ({newFamilies.length})</h2>
+            <div className="space-y-3">
+              {newFamilies.map((f: any) => (
+                <div key={f.id} className="flex items-start justify-between py-2 border-b last:border-0">
+                  <div>
+                    <p className="font-medium text-sm text-jubilee-navy">{f.name}</p>
+                    <p className="text-xs text-gray-400">{f.email}</p>
+                    <p className="text-xs text-gray-400 mt-0.5">
+                      {f.lastSignIn
+                        ? `Last seen ${new Date(f.lastSignIn).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`
+                        : "Never logged in"}
+                    </p>
+                    <div className="flex flex-wrap gap-1 mt-1">
+                      {f.campers.map((c: any, i: number) => {
+                        const reg = c.registrations?.[0];
+                        return (
+                          <span key={i} className="text-xs bg-jubilee-gold/20 text-jubilee-brown px-2 py-0.5 rounded-full">
+                            {c.first_name} {c.last_name}
+                            {reg?.session?.name ? ` · ${reg.session.name}` : ""}
+                            {reg?.status === "confirmed" ? " ✓" : reg?.status === "pending_payment" ? " ⏳" : ""}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         <ParentList
           campers={campers ?? []}
           links={links ?? []}
