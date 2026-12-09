@@ -57,7 +57,8 @@ export default async function RegistrationsPage({
       *,
       camper_profile:camper_profiles(first_name, last_name, gender),
       session:sessions(name, start_date),
-      submitted_by_user:users!submitted_by(name, email)
+      submitted_by_user:users!submitted_by(name, email),
+      square_payment_amount_cents
     `)
     .order("created_at", { ascending: false });
 
@@ -140,6 +141,8 @@ export default async function RegistrationsPage({
                           camperName={`${reg.camper_profile?.first_name} ${reg.camper_profile?.last_name}`}
                           depositPaid={!!reg.deposit_paid}
                           status={reg.status}
+                          sessionStartDate={reg.session?.start_date ?? null}
+                          amountPaidCents={reg.square_payment_amount_cents ?? 5000}
                         />
                       </td>
                     </tr>

@@ -4,10 +4,19 @@ import { SquareClient, SquareEnvironment } from "square";
 
 const squareClient = new SquareClient({
   token: process.env.SQUARE_ACCESS_TOKEN,
-  environment: process.env.SQUARE_ACCESS_TOKEN?.startsWith("EAAAl")
+  environment: process.env.SQUARE_ACCESS_TOKEN?.startsWith("EAAAlzl")
     ? SquareEnvironment.Production
     : SquareEnvironment.Sandbox,
 });
+
+function refundPercent(sessionStartDate: string): number {
+  const start = new Date(sessionStartDate);
+  const today = new Date();
+  const daysUntil = Math.ceil((start.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+  if (daysUntil > 30) return 100;
+  if (daysUntil >= 14) return 50;
+  return 0;
+}
 
 export async function POST(req: Request) {
   const supabase = await createClient();
@@ -26,45 +35,52 @@ export async function POST(req: Request) {
 
   const { data: reg, error: fetchErr } = await admin
     .from("registrations")
-    .select("id, status, deposit_paid, square_order_id, camper_profile:camper_profiles(first_name, last_name)")
+    .select("id, status, deposit_paid, square_order_id, session:sessions(start_date)")
     .eq("id", registration_id)
     .single();
 
   if (fetchErr || !reg) return NextResponse.json({ error: "Registration not found" }, { status: 404 });
 
-  let refundResult: { success: boolean; message: string } | null = null;
+  let refundResult: { success: boolean; message: string; amount?: number } | null = null;
 
-  // Issue Square refund if requested and deposit was paid via Square
   if (issue_refund && reg.deposit_paid && reg.square_order_id) {
     try {
-      // Look up the payment ID from the order
-      const orderRes = await squareClient.orders.retrieve(reg.square_order_id);
+      // Get payment ID and amount paid from the Square order
+      const orderRes = await squareClient.orders.get({ orderId: reg.square_order_id });
       const tenders = (orderRes as any)?.order?.tenders ?? [];
-      const paymentId = tenders[0]?.id;
+      const tender = tenders[0];
+      const paymentId = tender?.id;
+      const paidAmountCents = Number(tender?.amountMoney?.amount ?? 0);
 
-      if (paymentId) {
-        await squareClient.refunds.refundPayment({
-          idempotencyKey: `refund-${registration_id}`,
-          paymentId,
-          reason: "Registration cancelled by admin",
-          paymentVersionToken: undefined,
-        });
-        refundResult = { success: true, message: "Refund issued successfully" };
+      if (!paymentId || !paidAmountCents) {
+        refundResult = { success: false, message: "Could not find payment details in Square" };
       } else {
-        refundResult = { success: false, message: "Could not find payment to refund" };
+        const sessionStartDate = (reg.session as any)?.start_date;
+        const pct = sessionStartDate ? refundPercent(sessionStartDate) : 100;
+        const refundCents = Math.round(paidAmountCents * (pct / 100));
+
+        if (refundCents === 0) {
+          refundResult = { success: false, message: "No refund applicable based on cancellation policy (less than 2 weeks before session)" };
+        } else {
+          await squareClient.refunds.refundPayment({
+            idempotencyKey: `refund-${registration_id}`,
+            paymentId,
+            amountMoney: { amount: BigInt(refundCents), currency: "USD" },
+            reason: "Registration cancelled by admin",
+          });
+          refundResult = { success: true, message: `Refund of $${(refundCents / 100).toFixed(2)} issued`, amount: refundCents / 100 };
+        }
       }
     } catch (err: any) {
-      refundResult = { success: false, message: err?.message ?? "Refund failed" };
+      const msg = err?.errors?.[0]?.detail ?? err?.message ?? "Refund failed";
+      refundResult = { success: false, message: msg };
     }
   }
 
   // Cancel the registration
-  await admin
-    .from("registrations")
-    .update({ status: "cancelled" })
-    .eq("id", registration_id);
+  await admin.from("registrations").update({ status: "cancelled" }).eq("id", registration_id);
 
-  // Remove linked legacy camper record if it exists
+  // Remove linked legacy camper record
   const { data: legacyCamper } = await admin
     .from("campers")
     .select("id")
@@ -72,7 +88,6 @@ export async function POST(req: Request) {
     .maybeSingle();
 
   if (legacyCamper) {
-    // Remove parent links first, then the camper record
     await admin.from("parent_camper_links").delete().eq("camper_id", legacyCamper.id);
     await admin.from("campers").delete().eq("id", legacyCamper.id);
   }
