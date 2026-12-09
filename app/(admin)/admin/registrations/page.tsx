@@ -27,7 +27,13 @@ const tuitionLabel: Record<string, string> = {
   other: "Other",
 };
 
-export default async function RegistrationsPage() {
+export default async function RegistrationsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ session_id?: string }>;
+}) {
+  const { session_id: filterSessionId } = await searchParams;
+
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
@@ -35,8 +41,15 @@ export default async function RegistrationsPage() {
   const { data: profile } = await supabase.from("users").select("*").eq("id", user.id).single();
   if (!profile || !["director", "administrator"].includes(profile.role)) redirect("/admin");
 
+  // All non-archived sessions for the filter dropdown
+  const { data: sessions } = await supabase
+    .from("sessions")
+    .select("id, name")
+    .eq("archived", false)
+    .order("start_date", { ascending: false });
+
   const admin = await createAdminClient();
-  const { data: registrations } = await admin
+  let query = admin
     .from("registrations")
     .select(`
       *,
@@ -45,6 +58,10 @@ export default async function RegistrationsPage() {
       submitted_by_user:users!submitted_by(name, email)
     `)
     .order("created_at", { ascending: false });
+
+  if (filterSessionId) query = query.eq("session_id", filterSessionId) as any;
+
+  const { data: registrations } = await query;
 
   const regs = registrations ?? [];
   const total = regs.length;
@@ -55,7 +72,22 @@ export default async function RegistrationsPage() {
   return (
     <AppShell role={profile.role} userName={profile.name}>
       <div className="max-w-6xl mx-auto px-4 py-6">
-        <h1 className="text-2xl font-bold text-jubilee-navy mb-6">Registrations</h1>
+        <div className="flex items-center justify-between mb-6">
+          <h1 className="text-2xl font-bold text-jubilee-navy">Registrations</h1>
+          <form method="GET">
+            <select
+              name="session_id"
+              defaultValue={filterSessionId ?? ""}
+              onChange={(e: any) => e.target.form.submit()}
+              className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-jubilee-gold"
+            >
+              <option value="">All Sessions</option>
+              {(sessions ?? []).map((s: any) => (
+                <option key={s.id} value={s.id}>{s.name}</option>
+              ))}
+            </select>
+          </form>
+        </div>
 
         <div className="flex flex-wrap gap-3 mb-6">
           {[
