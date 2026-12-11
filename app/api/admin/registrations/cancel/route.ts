@@ -41,7 +41,9 @@ export async function POST(req: Request) {
 
   let refundResult: { success: boolean; message: string; amount?: number } | null = null;
 
-  if (issue_refund && reg.deposit_paid && reg.square_order_id) {
+  if (issue_refund && reg.deposit_paid && !reg.square_order_id) {
+    refundResult = { success: false, message: "No Square order ID on file — please issue the refund manually from your Square dashboard" };
+  } else if (issue_refund && reg.deposit_paid && reg.square_order_id) {
     try {
       // Get payment ID and amount paid from the Square order
       const orderRes = await squareClient.orders.get({ orderId: reg.square_order_id });
