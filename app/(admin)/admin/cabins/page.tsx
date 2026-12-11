@@ -30,7 +30,7 @@ export default async function AdminCabinsPage() {
     admin.from("cabins").select("*").eq("session_id", selectedSessionId).order("created_at"),
     admin
       .from("campers")
-      .select("id, first_name, last_name, cabin, counselor_name, gender, age")
+      .select("id, first_name, last_name, cabin, counselor_name")
       .eq("session_id", selectedSessionId)
       .eq("is_staff", false)
       .order("last_name"),
