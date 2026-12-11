@@ -24,11 +24,14 @@ export default async function DashboardPage() {
   if (profile.role === "store") redirect("/admin/store");
   if (profile.role === "staff") redirect("/staff");
 
-  const { data: links } = await supabase
+  const { data: allLinks } = await supabase
     .from("parent_camper_links")
     .select("*, camper:campers(*, session:sessions(name))")
     .eq("parent_id", user.id)
     .eq("approved", true);
+  // Exclude legacy campers created by the registration sync — they already appear
+  // in the profileLinks section above, so showing them here would be a duplicate.
+  const links = (allLinks ?? []).filter((l: any) => !l.camper?.registration_id);
 
   const { data: sessions } = await supabase
     .from("sessions")
