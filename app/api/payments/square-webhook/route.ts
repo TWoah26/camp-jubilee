@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 const squareClient = new SquareClient({
   token: process.env.SQUARE_ACCESS_TOKEN,
-  environment: process.env.NODE_ENV === "production" ? SquareEnvironment.Production : SquareEnvironment.Sandbox,
+  environment: process.env.SQUARE_ENVIRONMENT === "production" ? SquareEnvironment.Production : SquareEnvironment.Sandbox,
 });
 
 // Verify Square's HMAC-SHA256 signature to ensure the event is authentic.
