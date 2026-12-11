@@ -53,6 +53,7 @@ export default function CabinPlanner({ sessionId, initialCabins, initialCampers 
   const [newCabinCounselor, setNewCabinCounselor] = useState("");
   const [saving, setSaving] = useState(false);
   const [cabinSaving, setCabinSaving] = useState(false);
+  const [cabinError, setCabinError] = useState<string | null>(null);
   const [saveStatus, setSaveStatus] = useState<"idle" | "saved" | "error">("idle");
 
   const hasUnsavedChanges = (() => {
@@ -103,17 +104,24 @@ export default function CabinPlanner({ sessionId, initialCabins, initialCampers 
   async function createCabin() {
     if (!newCabinName.trim()) return;
     setCabinSaving(true);
-    const res = await fetch("/api/admin/cabins", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ session_id: sessionId, name: newCabinName.trim(), counselor_name: newCabinCounselor.trim() || null }),
-    });
-    if (res.ok) {
-      const cabin = await res.json();
-      setCabins(prev => [...prev, cabin]);
-      setNewCabinName("");
-      setNewCabinCounselor("");
-      setAddingCabin(false);
+    setCabinError(null);
+    try {
+      const res = await fetch("/api/admin/cabins", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ session_id: sessionId, name: newCabinName.trim(), counselor_name: newCabinCounselor.trim() || null }),
+      });
+      const json = await res.json();
+      if (res.ok) {
+        setCabins(prev => [...prev, json]);
+        setNewCabinName("");
+        setNewCabinCounselor("");
+        setAddingCabin(false);
+      } else {
+        setCabinError(json?.error ?? `Error ${res.status}`);
+      }
+    } catch (e) {
+      setCabinError("Network error — check your connection");
     }
     setCabinSaving(false);
   }
@@ -273,6 +281,9 @@ export default function CabinPlanner({ sessionId, initialCabins, initialCampers 
                 onChange={e => setNewCabinCounselor(e.target.value)}
                 onKeyDown={e => { if (e.key === "Enter") createCabin(); if (e.key === "Escape") setAddingCabin(false); }}
               />
+              {cabinError && (
+                <p className="text-xs text-red-500 bg-red-50 rounded px-2 py-1">{cabinError}</p>
+              )}
               <div className="flex gap-2">
                 <button
                   onClick={createCabin}
@@ -282,7 +293,7 @@ export default function CabinPlanner({ sessionId, initialCabins, initialCampers 
                   {cabinSaving ? "Adding…" : "Add"}
                 </button>
                 <button
-                  onClick={() => { setAddingCabin(false); setNewCabinName(""); setNewCabinCounselor(""); }}
+                  onClick={() => { setAddingCabin(false); setNewCabinName(""); setNewCabinCounselor(""); setCabinError(null); }}
                   className="flex-1 border border-gray-200 text-gray-500 text-sm py-1.5 rounded-lg hover:bg-gray-50 transition-colors"
                 >
                   Cancel
