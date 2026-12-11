@@ -1,0 +1,361 @@
+"use client";
+
+import { useState, useRef } from "react";
+
+interface Cabin {
+  id: string;
+  session_id: string;
+  name: string;
+  counselor_name: string | null;
+  created_at: string;
+}
+
+interface Camper {
+  id: string;
+  first_name: string;
+  last_name: string;
+  cabin: string | null;
+  counselor_name: string | null;
+  gender: string | null;
+  age: number | null;
+}
+
+interface Props {
+  sessionId: string;
+  initialCabins: Cabin[];
+  initialCampers: Camper[];
+}
+
+export default function CabinPlanner({ sessionId, initialCabins, initialCampers }: Props) {
+  const [cabins, setCabins] = useState<Cabin[]>(initialCabins);
+  const [campers, setCampers] = useState<Camper[]>(initialCampers);
+  const [draggedCamperId, setDraggedCamperId] = useState<string | null>(null);
+  const [dragOverTarget, setDragOverTarget] = useState<string | null>(null); // cabin id or "unassigned"
+  const [addingCabin, setAddingCabin] = useState(false);
+  const [newCabinName, setNewCabinName] = useState("");
+  const [newCabinCounselor, setNewCabinCounselor] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const unassigned = campers.filter(c => !c.cabin);
+  const assigned = (cabinName: string) => campers.filter(c => c.cabin === cabinName);
+
+  // --- Cabin CRUD ---
+
+  async function createCabin() {
+    if (!newCabinName.trim()) return;
+    setSaving(true);
+    const res = await fetch("/api/admin/cabins", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ session_id: sessionId, name: newCabinName.trim(), counselor_name: newCabinCounselor.trim() || null }),
+    });
+    if (res.ok) {
+      const cabin = await res.json();
+      setCabins(prev => [...prev, cabin]);
+      setNewCabinName("");
+      setNewCabinCounselor("");
+      setAddingCabin(false);
+    }
+    setSaving(false);
+  }
+
+  async function updateCabinField(cabinId: string, field: "name" | "counselor_name", value: string) {
+    const cabin = cabins.find(c => c.id === cabinId);
+    if (!cabin || cabin[field] === (value || null)) return;
+
+    const payload: Record<string, string | null> = { id: cabinId, [field]: value.trim() || null };
+    // Keep the other field
+    if (field === "name") payload.name = value.trim();
+    if (field === "counselor_name") payload.counselor_name = value.trim() || null;
+
+    const res = await fetch("/api/admin/cabins", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (res.ok) {
+      const updated = await res.json();
+      setCabins(prev => prev.map(c => c.id === cabinId ? updated : c));
+      // Sync camper counselor_name if counselor changed
+      if (field === "counselor_name") {
+        setCampers(prev => prev.map(c =>
+          c.cabin === cabin.name ? { ...c, counselor_name: value.trim() || null } : c
+        ));
+      }
+      // Sync camper cabin name if cabin name changed
+      if (field === "name" && value.trim() !== cabin.name) {
+        setCampers(prev => prev.map(c =>
+          c.cabin === cabin.name ? { ...c, cabin: value.trim() } : c
+        ));
+      }
+    }
+  }
+
+  async function deleteCabin(cabinId: string) {
+    const cabin = cabins.find(c => c.id === cabinId);
+    if (!cabin) return;
+    if (!confirm(`Delete cabin "${cabin.name}"? All campers will be unassigned.`)) return;
+
+    const res = await fetch("/api/admin/cabins", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: cabinId }),
+    });
+    if (res.ok) {
+      setCabins(prev => prev.filter(c => c.id !== cabinId));
+      setCampers(prev => prev.map(c => c.cabin === cabin.name ? { ...c, cabin: null, counselor_name: null } : c));
+    }
+  }
+
+  // --- Drag and Drop ---
+
+  async function assignCamper(camperId: string, cabinId: string | null) {
+    // Optimistic update
+    if (cabinId === null) {
+      setCampers(prev => prev.map(c => c.id === camperId ? { ...c, cabin: null, counselor_name: null } : c));
+    } else {
+      const cabin = cabins.find(c => c.id === cabinId);
+      if (cabin) {
+        setCampers(prev => prev.map(c =>
+          c.id === camperId ? { ...c, cabin: cabin.name, counselor_name: cabin.counselor_name } : c
+        ));
+      }
+    }
+
+    await fetch("/api/admin/cabins/assign", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ camper_id: camperId, cabin_id: cabinId }),
+    });
+  }
+
+  function onDragStart(camperId: string) {
+    setDraggedCamperId(camperId);
+  }
+
+  function onDragEnd() {
+    setDraggedCamperId(null);
+    setDragOverTarget(null);
+  }
+
+  function onDrop(targetId: string | null) {
+    if (!draggedCamperId) return;
+    assignCamper(draggedCamperId, targetId);
+    setDraggedCamperId(null);
+    setDragOverTarget(null);
+  }
+
+  return (
+    <div className="flex gap-4 overflow-x-auto pb-4 items-start">
+      {/* Unassigned column */}
+      <div
+        className={`flex-shrink-0 w-56 bg-white rounded-2xl shadow p-4 transition-all ${
+          dragOverTarget === "unassigned" ? "ring-2 ring-jubilee-green" : ""
+        }`}
+        onDragOver={e => { e.preventDefault(); setDragOverTarget("unassigned"); }}
+        onDragLeave={() => setDragOverTarget(null)}
+        onDrop={e => { e.preventDefault(); onDrop(null); }}
+      >
+        <h2 className="font-bold text-jubilee-navy text-sm uppercase tracking-wide mb-3">
+          Unassigned ({unassigned.length})
+        </h2>
+        <div className="space-y-2 min-h-[40px]">
+          {unassigned.map(camper => (
+            <CamperCard
+              key={camper.id}
+              camper={camper}
+              isDragging={draggedCamperId === camper.id}
+              onDragStart={() => onDragStart(camper.id)}
+              onDragEnd={onDragEnd}
+            />
+          ))}
+          {unassigned.length === 0 && (
+            <p className="text-xs text-gray-400 text-center py-2">All assigned</p>
+          )}
+        </div>
+      </div>
+
+      {/* Cabin columns */}
+      {cabins.map(cabin => (
+        <CabinColumn
+          key={cabin.id}
+          cabin={cabin}
+          campers={assigned(cabin.name)}
+          isDragOver={dragOverTarget === cabin.id}
+          draggingCamperId={draggedCamperId}
+          onDragOver={() => setDragOverTarget(cabin.id)}
+          onDragLeave={() => setDragOverTarget(null)}
+          onDrop={() => onDrop(cabin.id)}
+          onDragStart={onDragStart}
+          onDragEnd={onDragEnd}
+          onUpdateField={(field, value) => updateCabinField(cabin.id, field, value)}
+          onDelete={() => deleteCabin(cabin.id)}
+        />
+      ))}
+
+      {/* Add Cabin */}
+      <div className="flex-shrink-0 w-56">
+        {addingCabin ? (
+          <div className="bg-white rounded-2xl shadow p-4 space-y-3">
+            <h2 className="font-bold text-jubilee-navy text-sm uppercase tracking-wide">New Cabin</h2>
+            <input
+              autoFocus
+              className="w-full border border-gray-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-jubilee-green"
+              placeholder="Cabin name"
+              value={newCabinName}
+              onChange={e => setNewCabinName(e.target.value)}
+              onKeyDown={e => { if (e.key === "Enter") createCabin(); if (e.key === "Escape") setAddingCabin(false); }}
+            />
+            <input
+              className="w-full border border-gray-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-jubilee-green"
+              placeholder="Counselor name (optional)"
+              value={newCabinCounselor}
+              onChange={e => setNewCabinCounselor(e.target.value)}
+              onKeyDown={e => { if (e.key === "Enter") createCabin(); if (e.key === "Escape") setAddingCabin(false); }}
+            />
+            <div className="flex gap-2">
+              <button
+                onClick={createCabin}
+                disabled={saving || !newCabinName.trim()}
+                className="flex-1 bg-jubilee-green text-white text-sm py-1.5 rounded-lg disabled:opacity-50 hover:bg-jubilee-green-dark transition-colors"
+              >
+                {saving ? "Adding…" : "Add"}
+              </button>
+              <button
+                onClick={() => { setAddingCabin(false); setNewCabinName(""); setNewCabinCounselor(""); }}
+                className="flex-1 border border-gray-200 text-gray-500 text-sm py-1.5 rounded-lg hover:bg-gray-50 transition-colors"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button
+            onClick={() => setAddingCabin(true)}
+            className="w-full border-2 border-dashed border-gray-200 rounded-2xl p-4 text-gray-400 hover:border-jubilee-green hover:text-jubilee-green transition-colors text-sm font-medium"
+          >
+            + Add Cabin
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function CabinColumn({
+  cabin,
+  campers,
+  isDragOver,
+  draggingCamperId,
+  onDragOver,
+  onDragLeave,
+  onDrop,
+  onDragStart,
+  onDragEnd,
+  onUpdateField,
+  onDelete,
+}: {
+  cabin: Cabin;
+  campers: Camper[];
+  isDragOver: boolean;
+  draggingCamperId: string | null;
+  onDragOver: () => void;
+  onDragLeave: () => void;
+  onDrop: () => void;
+  onDragStart: (id: string) => void;
+  onDragEnd: () => void;
+  onUpdateField: (field: "name" | "counselor_name", value: string) => void;
+  onDelete: () => void;
+}) {
+  const nameRef = useRef<HTMLInputElement>(null);
+  const counselorRef = useRef<HTMLInputElement>(null);
+
+  return (
+    <div
+      className={`flex-shrink-0 w-56 bg-white rounded-2xl shadow p-4 transition-all ${
+        isDragOver ? "ring-2 ring-jubilee-green" : ""
+      }`}
+      onDragOver={e => { e.preventDefault(); onDragOver(); }}
+      onDragLeave={onDragLeave}
+      onDrop={e => { e.preventDefault(); onDrop(); }}
+    >
+      {/* Cabin header */}
+      <div className="mb-3 space-y-1.5">
+        <div className="flex items-center gap-1">
+          <input
+            ref={nameRef}
+            defaultValue={cabin.name}
+            className="flex-1 font-bold text-jubilee-navy text-sm bg-transparent border-b border-transparent hover:border-gray-200 focus:border-jubilee-green focus:outline-none py-0.5"
+            onBlur={e => onUpdateField("name", e.target.value)}
+            onKeyDown={e => { if (e.key === "Enter") nameRef.current?.blur(); }}
+          />
+          <button
+            onClick={onDelete}
+            className="text-gray-300 hover:text-red-400 transition-colors text-xs flex-shrink-0"
+            title="Delete cabin"
+          >
+            ✕
+          </button>
+        </div>
+        <input
+          ref={counselorRef}
+          defaultValue={cabin.counselor_name ?? ""}
+          placeholder="Counselor name"
+          className="w-full text-xs text-gray-400 bg-transparent border-b border-transparent hover:border-gray-200 focus:border-jubilee-green focus:outline-none py-0.5 placeholder:text-gray-300"
+          onBlur={e => onUpdateField("counselor_name", e.target.value)}
+          onKeyDown={e => { if (e.key === "Enter") counselorRef.current?.blur(); }}
+        />
+        <p className="text-xs text-gray-300">{campers.length} camper{campers.length !== 1 ? "s" : ""}</p>
+      </div>
+
+      <div className="space-y-2 min-h-[40px]">
+        {campers.map(camper => (
+          <CamperCard
+            key={camper.id}
+            camper={camper}
+            isDragging={draggingCamperId === camper.id}
+            onDragStart={() => onDragStart(camper.id)}
+            onDragEnd={onDragEnd}
+          />
+        ))}
+        {campers.length === 0 && (
+          <p className="text-xs text-gray-300 text-center py-3 border-2 border-dashed border-gray-100 rounded-lg">
+            Drop here
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function CamperCard({
+  camper,
+  isDragging,
+  onDragStart,
+  onDragEnd,
+}: {
+  camper: Camper;
+  isDragging: boolean;
+  onDragStart: () => void;
+  onDragEnd: () => void;
+}) {
+  return (
+    <div
+      draggable
+      onDragStart={onDragStart}
+      onDragEnd={onDragEnd}
+      className={`bg-jubilee-sage/20 border border-jubilee-sage/30 rounded-lg px-3 py-2 cursor-grab active:cursor-grabbing select-none transition-opacity ${
+        isDragging ? "opacity-40" : "hover:bg-jubilee-sage/30"
+      }`}
+    >
+      <p className="text-sm font-medium text-jubilee-navy leading-tight">
+        {camper.first_name} {camper.last_name}
+      </p>
+      {(camper.age || camper.gender) && (
+        <p className="text-xs text-gray-400 mt-0.5">
+          {[camper.gender, camper.age ? `age ${camper.age}` : null].filter(Boolean).join(" · ")}
+        </p>
+      )}
+    </div>
+  );
+}

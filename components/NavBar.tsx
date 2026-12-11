@@ -28,6 +28,7 @@ const adminLinks = [
   { href: "/admin", label: "Overview", icon: "📊" },
   { href: "/admin/checkin", label: "Check-In", icon: "✅" },
   { href: "/admin/campers", label: "Campers", icon: "🧒" },
+  { href: "/admin/cabins", label: "Cabins", icon: "🏕️" },
   { href: "/admin/parents", label: "Families", icon: "👨‍👩‍👧" },
   { href: "/admin/registrations", label: "Registrations", icon: "📋" },
   { href: "/admin/medical", label: "Medical", icon: "🏥" },
