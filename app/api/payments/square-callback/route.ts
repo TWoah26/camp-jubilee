@@ -167,10 +167,15 @@ export async function GET(req: Request) {
           .single();
         if (existingReg) continue;
 
-        await supabase
+        const { error: updateErr } = await supabase
           .from("registrations")
           .update({ deposit_paid: true, deposit_paid_at: now, status: "confirmed", square_order_id: orderId })
           .eq("id", registrationId);
+
+        if (updateErr) {
+          console.error(`Callback: failed to confirm registration ${registrationId}:`, updateErr.message);
+          return NextResponse.redirect(new URL("/dashboard?error=callback_failed", BASE_URL));
+        }
 
         const { data: reg } = await supabase
           .from("registrations")
