@@ -39,7 +39,14 @@ export default async function AdminStorePage() {
     );
   }
 
-  // Fetch session campers + staff filtered to current session
+  // Get staff enrolled in this session via staff_sessions junction table
+  const { data: staffSessionLinks } = await supabase
+    .from("staff_sessions")
+    .select("user_id")
+    .eq("session_id", sessionId);
+  const enrolledStaffUserIds = (staffSessionLinks ?? []).map((l: any) => l.user_id);
+
+  // Fetch session campers + staff enrolled in this session
   const [{ data: sessionCampers }, { data: staffCampers }] = await Promise.all([
     supabase
       .from("campers")
@@ -47,12 +54,14 @@ export default async function AdminStorePage() {
       .eq("session_id", sessionId)
       .eq("is_staff", false)
       .order("last_name"),
-    supabase
-      .from("campers")
-      .select("id, first_name, last_name, cabin, photo_url, store_balance")
-      .eq("session_id", sessionId)
-      .eq("is_staff", true)
-      .order("last_name"),
+    enrolledStaffUserIds.length > 0
+      ? supabase
+          .from("campers")
+          .select("id, first_name, last_name, cabin, photo_url, store_balance")
+          .eq("is_staff", true)
+          .in("user_id", enrolledStaffUserIds)
+          .order("last_name")
+      : Promise.resolve({ data: [] }),
   ]);
 
   const campers = [
