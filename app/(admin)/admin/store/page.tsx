@@ -39,7 +39,7 @@ export default async function AdminStorePage() {
     );
   }
 
-  // Fetch session campers + staff (staff have null session_id so must be fetched separately)
+  // Fetch session campers + staff filtered to current session
   const [{ data: sessionCampers }, { data: staffCampers }] = await Promise.all([
     supabase
       .from("campers")
@@ -50,6 +50,7 @@ export default async function AdminStorePage() {
     supabase
       .from("campers")
       .select("id, first_name, last_name, cabin, photo_url, store_balance")
+      .eq("session_id", sessionId)
       .eq("is_staff", true)
       .order("last_name"),
   ]);

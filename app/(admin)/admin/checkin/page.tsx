@@ -52,8 +52,12 @@ export default async function AdminCheckInPage() {
           emergency_contact_2_name, emergency_contact_2_relationship, emergency_contact_2_phone,
           additional_notes
         ),
-        medications(id, name, dose, frequency, instructions, time_of_day),
-        checkin_records(checked_in, checked_in_at, checkin_notes, picked_up, picked_up_at, pickup_notes)
+        checkin_records(checked_in, checked_in_at, checkin_notes, picked_up, picked_up_at, pickup_notes),
+        registration:registrations!registration_id(
+          camper_profile:camper_profiles!camper_profile_id(
+            medications(id, name, dosage, frequency, notes)
+          )
+        )
       `)
       .eq("session_id", sessionId)
       .eq("is_staff", false)
@@ -74,7 +78,14 @@ export default async function AdminCheckInPage() {
   const normalized = (campers ?? []).map((c: any) => ({
     ...c,
     medical_info: Array.isArray(c.medical_info) ? c.medical_info[0] ?? null : c.medical_info,
-    medications: c.medications ?? [],
+    medications: ((c.registration?.camper_profile?.medications) ?? []).map((m: any) => ({
+      id: m.id,
+      name: m.name,
+      dose: m.dosage ?? "",
+      frequency: m.frequency ?? "",
+      instructions: m.notes ?? "",
+      time_of_day: [],
+    })),
     checkin_record: Array.isArray(c.checkin_records)
       ? (c.checkin_records[0] ?? null)
       : (c.checkin_records ?? null),

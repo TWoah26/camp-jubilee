@@ -31,7 +31,11 @@ export default async function AdminMedicalPage() {
           emergency_contact_2_name, emergency_contact_2_relationship, emergency_contact_2_phone,
           additional_notes, updated_at
         ),
-        medications(id, name, dose, frequency, instructions, time_of_day)
+        registration:registrations!registration_id(
+          camper_profile:camper_profiles!camper_profile_id(
+            medications(id, name, dosage, frequency, notes)
+          )
+        )
       `)
       .order("last_name"),
     admin
@@ -55,7 +59,14 @@ export default async function AdminMedicalPage() {
   const normalized = (campers ?? []).map((c: any) => ({
     ...c,
     medical_info: Array.isArray(c.medical_info) ? c.medical_info[0] ?? null : c.medical_info,
-    medications: c.medications ?? [],
+    medications: ((c.registration?.camper_profile?.medications) ?? []).map((m: any) => ({
+      id: m.id,
+      name: m.name,
+      dose: m.dosage ?? "",
+      frequency: m.frequency ?? "",
+      instructions: m.notes ?? "",
+      time_of_day: [],
+    })),
     parents: parentsByCamper[c.id] ?? [],
   }));
 
