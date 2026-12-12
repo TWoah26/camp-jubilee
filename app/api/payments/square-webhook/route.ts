@@ -15,11 +15,11 @@ const squareClient = new SquareClient({
 function verifySquareSignature(rawBody: string, signature: string, notificationUrl: string): boolean {
   const key = process.env.SQUARE_WEBHOOK_SIGNATURE_KEY ?? "";
   if (!key) {
-    if (process.env.NODE_ENV === "production") {
-      console.error("SQUARE_WEBHOOK_SIGNATURE_KEY is not set in production — rejecting all webhook requests");
+    if (process.env.SQUARE_ENVIRONMENT === "production") {
+      console.error("SQUARE_WEBHOOK_SIGNATURE_KEY is not set — rejecting webhook");
       return false;
     }
-    // Allow in dev/preview without the key
+    // Allow sandbox without a key configured
     return true;
   }
   const hmac = createHmac("sha256", key);
@@ -120,6 +120,69 @@ export async function POST(req: Request) {
 
       console.log(`Square webhook: applied store credit for order ${orderId}`, allocations);
       return NextResponse.json({ ok: true, applied: allocations.length });
+    }
+
+    if (type === "registration_deposit" && metadata.registration_ids && parentId) {
+      const registrationIds = String(metadata.registration_ids).split(",").filter(Boolean);
+      if (registrationIds.length === 0) {
+        return NextResponse.json({ ok: true, skipped: "empty_registration_ids" });
+      }
+
+      const now = new Date().toISOString();
+      const { buildScheduledEmailDates } = await import("@/lib/email");
+
+      for (const registrationId of registrationIds) {
+        const { data: existingReg } = await admin
+          .from("registrations")
+          .select("id")
+          .eq("id", registrationId)
+          .eq("deposit_paid", true)
+          .single();
+        if (existingReg) continue;
+
+        const { error: updateErr } = await admin
+          .from("registrations")
+          .update({ deposit_paid: true, deposit_paid_at: now, status: "confirmed", square_order_id: orderId })
+          .eq("id", registrationId);
+
+        if (updateErr) {
+          console.error(`Webhook: failed to confirm registration ${registrationId}:`, updateErr.message);
+          continue;
+        }
+
+        try {
+          const { syncCamperFromRegistration } = await import("@/lib/sync-camper-from-registration");
+          await syncCamperFromRegistration(registrationId);
+        } catch (e) {
+          console.error("Webhook: syncCamperFromRegistration failed:", e);
+        }
+
+        const { data: reg } = await admin
+          .from("registrations")
+          .select("*, session:sessions(name, start_date, end_date), submitted_by_user:users!submitted_by(name, email)")
+          .eq("id", registrationId)
+          .single();
+
+        if (reg?.submitted_by_user?.email && reg?.session) {
+          const scheduledDates = buildScheduledEmailDates(reg.session.start_date);
+          const emailRows = [
+            { template_key: "registration_confirmed", send_at: now },
+            ...Object.entries(scheduledDates).map(([key, date]) => ({
+              template_key: key,
+              send_at: (date as Date).toISOString(),
+            })),
+          ].map(row => ({
+            ...row,
+            registration_id: registrationId,
+            recipient_email: reg.submitted_by_user.email,
+            status: "pending" as const,
+          }));
+          await admin.from("scheduled_emails").insert(emailRows);
+        }
+      }
+
+      console.log(`Square webhook: confirmed ${registrationIds.length} registration(s) for order ${orderId}`);
+      return NextResponse.json({ ok: true, confirmed: registrationIds.length });
     }
 
     // For payment types without metadata (older payment links), log and skip gracefully
