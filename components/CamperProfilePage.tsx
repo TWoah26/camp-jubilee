@@ -34,6 +34,30 @@ export default function CamperProfilePage({ camper, parentId, parentName }: Prop
 
   const [regStep, setRegStep] = useState<RegistrationStep>("idle");
   const [regResult, setRegResult] = useState<{ registrationId: string; waitlisted: boolean; sessionName: string } | null>(null);
+  const [resumingPayment, setResumingPayment] = useState<string | null>(null);
+
+  async function handleResumePayment(reg: any) {
+    setResumingPayment(reg.id);
+    try {
+      const res = await fetch("/api/payments/registration-deposit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          parent_id: parentId,
+          registrations: [{
+            registration_id: reg.id,
+            camper_name: `${camper.first_name} ${camper.last_name}`,
+            session_name: reg.session?.name ?? "",
+          }],
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) { alert(data.error ?? "Failed to create payment link"); return; }
+      window.location.href = data.payment_link;
+    } finally {
+      setResumingPayment(null);
+    }
+  }
 
   function handleWaiversComplete() {
     if (!regResult) return;
@@ -176,21 +200,32 @@ export default function CamperProfilePage({ camper, parentId, parentName }: Prop
           {registrations.length > 0 ? (
             <div className="space-y-3 mb-4">
               {registrations.map((r: any) => (
-                <div key={r.id} className="flex items-center justify-between bg-gray-50 rounded-xl p-3">
-                  <div>
-                    <p className="font-medium text-sm text-jubilee-navy">{r.session?.name ?? "Unknown session"}</p>
-                    <p className="text-xs text-gray-500">{r.session?.start_date} – {r.session?.end_date}</p>
+                <div key={r.id} className="bg-gray-50 rounded-xl p-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="font-medium text-sm text-jubilee-navy">{r.session?.name ?? "Unknown session"}</p>
+                      <p className="text-xs text-gray-500">{r.session?.start_date} – {r.session?.end_date}</p>
+                    </div>
+                    <span className={`text-xs font-medium px-2 py-1 rounded-full ${
+                      r.status === "confirmed" ? "bg-green-100 text-green-700" :
+                      r.status === "pending_payment" ? "bg-amber-100 text-amber-700" :
+                      r.status === "waitlisted" ? "bg-blue-100 text-blue-700" :
+                      "bg-gray-100 text-gray-600"
+                    }`}>
+                      {r.status === "confirmed" ? "Registered" :
+                       r.status === "pending_payment" ? "Pending payment" :
+                       r.status === "waitlisted" ? "Waitlisted" : r.status}
+                    </span>
                   </div>
-                  <span className={`text-xs font-medium px-2 py-1 rounded-full ${
-                    r.status === "confirmed" ? "bg-green-100 text-green-700" :
-                    r.status === "pending_payment" ? "bg-amber-100 text-amber-700" :
-                    r.status === "waitlisted" ? "bg-blue-100 text-blue-700" :
-                    "bg-gray-100 text-gray-600"
-                  }`}>
-                    {r.status === "confirmed" ? "Registered" :
-                     r.status === "pending_payment" ? "Pending payment" :
-                     r.status === "waitlisted" ? "Waitlisted" : r.status}
-                  </span>
+                  {r.status === "pending_payment" && (
+                    <button
+                      onClick={() => handleResumePayment(r)}
+                      disabled={resumingPayment === r.id}
+                      className="mt-2 w-full bg-jubilee-gold text-white py-2 rounded-lg text-sm font-semibold hover:opacity-90 disabled:opacity-50 transition-colors"
+                    >
+                      {resumingPayment === r.id ? "Loading…" : "Complete Payment →"}
+                    </button>
+                  )}
                 </div>
               ))}
             </div>

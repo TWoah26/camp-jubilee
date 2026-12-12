@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import AppShell from "@/components/AppShell";
 import SessionFilter from "@/components/admin/SessionFilter";
 import CancelRegistrationButton from "@/components/admin/CancelRegistrationButton";
+import ConfirmRegistrationButton from "@/components/admin/ConfirmRegistrationButton";
 
 export const dynamic = "force-dynamic";
 
@@ -136,14 +137,21 @@ export default async function RegistrationsPage({
                         {new Date(reg.created_at).toLocaleDateString()}
                       </td>
                       <td className="px-4 py-3">
-                        <CancelRegistrationButton
-                          registrationId={reg.id}
-                          camperName={`${reg.camper_profile?.first_name} ${reg.camper_profile?.last_name}`}
-                          depositPaid={!!reg.deposit_paid}
-                          status={reg.status}
-                          sessionStartDate={reg.session?.start_date ?? null}
-                          amountPaidCents={reg.square_payment_amount_cents ?? 5000}
-                        />
+                        <div className="flex flex-col gap-1">
+                          <ConfirmRegistrationButton
+                            registrationId={reg.id}
+                            camperName={`${reg.camper_profile?.first_name} ${reg.camper_profile?.last_name}`}
+                            status={reg.status}
+                          />
+                          <CancelRegistrationButton
+                            registrationId={reg.id}
+                            camperName={`${reg.camper_profile?.first_name} ${reg.camper_profile?.last_name}`}
+                            depositPaid={!!reg.deposit_paid}
+                            status={reg.status}
+                            sessionStartDate={reg.session?.start_date ?? null}
+                            amountPaidCents={reg.square_payment_amount_cents ?? 5000}
+                          />
+                        </div>
                       </td>
                     </tr>
                   );
