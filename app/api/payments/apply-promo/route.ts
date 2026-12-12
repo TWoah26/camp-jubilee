@@ -51,7 +51,7 @@ export async function POST(req: Request) {
 
     const { data: reg } = await admin
       .from("registrations")
-      .select("*, session:sessions(name, start_date, end_date), submitted_by_user:users!submitted_by(name, email)")
+      .select("*, session:sessions(name, start_date, end_date, tuition_amount), submitted_by_user:users!submitted_by(name, email)")
       .eq("id", id)
       .single();
 
@@ -61,6 +61,27 @@ export async function POST(req: Request) {
       await syncCamperFromRegistration(id);
     } catch (e) {
       console.error("syncCamperFromRegistration failed:", e);
+    }
+
+    // Insert a tuition_payments record so check-in shows $0 balance due
+    if (discount === 100 && reg?.session_id) {
+      const tuitionAmount = (reg.session as any)?.tuition_amount ?? 0;
+      const { data: legacyCamper } = await admin
+        .from("campers")
+        .select("id")
+        .eq("registration_id", id)
+        .single();
+
+      if (legacyCamper && tuitionAmount > 0) {
+        await admin.from("tuition_payments").insert({
+          camper_id: legacyCamper.id,
+          parent_id: user.id,
+          amount: tuitionAmount,
+          type: "balance",
+          payment_method: "promo",
+          session_id: reg.session_id,
+        });
+      }
     }
 
     if (reg?.submitted_by_user?.email && reg?.session) {
