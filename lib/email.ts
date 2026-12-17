@@ -1,6 +1,6 @@
 import nodemailer from "nodemailer";
 
-const FROM_ADDRESS = "Camp Jubilee <timwolff@campjubilee.org>";
+const FROM_ADDRESS = "Camp Jubilee <office@campjubilee.org>";
 
 function getTransporter() {
   if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD) {
