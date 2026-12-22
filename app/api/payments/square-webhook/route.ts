@@ -2,6 +2,7 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
 import { SquareClient, SquareEnvironment } from "square";
 import { createHmac } from "crypto";
+import { sendEmail } from "@/lib/email";
 
 export const dynamic = "force-dynamic";
 
@@ -116,6 +117,35 @@ export async function POST(req: Request) {
       if (errors.length > 0) {
         console.error("Square webhook store credit errors:", errors);
         return NextResponse.json({ error: errors.join("; ") }, { status: 500 });
+      }
+
+      // Send confirmation email to parent for each camper
+      try {
+        const { data: parent } = await admin.from("users").select("name, email").eq("id", parentId).single();
+        const { data: template } = await admin.from("email_templates").select("subject, body").eq("key", "store_credit_added").single();
+        if (parent?.email && template) {
+          const camperIds = allocations.map((a: { camper_id: string }) => a.camper_id);
+          const { data: campers } = await admin.from("campers").select("id, first_name, store_balance").in("id", camperIds);
+          for (const alloc of allocations) {
+            const camper = campers?.find((c: any) => c.id === alloc.camper_id);
+            if (!camper) continue;
+            await sendEmail({
+              to: parent.email,
+              subject: template.subject,
+              body: template.body,
+              vars: {
+                parent_name: parent.name ?? "there",
+                camper_name: camper.first_name,
+                session_name: "",
+                session_dates: "",
+                amount_added: `$${alloc.amount.toFixed(2)}`,
+                new_balance: `$${(camper.store_balance ?? 0).toFixed(2)}`,
+              },
+            });
+          }
+        }
+      } catch (e) {
+        console.error("Webhook store credit email failed:", e);
       }
 
       console.log(`Square webhook: applied store credit for order ${orderId}`, allocations);
