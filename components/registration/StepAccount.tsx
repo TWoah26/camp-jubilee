@@ -72,18 +72,6 @@ export default function StepAccount({ onComplete }: Props) {
 
   return (
     <div>
-      <div className="flex rounded-full bg-gray-100 p-1 mb-6">
-        {(["create", "login"] as const).map((m) => (
-          <button
-            key={m}
-            type="button"
-            onClick={() => { setMode(m); setError(""); }}
-            className={`flex-1 py-2 rounded-full text-sm font-medium transition-colors ${mode === m ? "bg-jubilee-navy text-white" : "text-gray-600 hover:text-jubilee-navy"}`}
-          >
-            {m === "create" ? "New Family" : "Returning Family"}
-          </button>
-        ))}
-      </div>
 
       {mode === "create" && (
         <div className="bg-jubilee-navy/5 rounded-xl p-4 mb-5 space-y-2">
@@ -126,6 +114,12 @@ export default function StepAccount({ onComplete }: Props) {
           <button type="submit" disabled={loading} className="w-full bg-jubilee-navy text-white py-2.5 rounded-lg font-medium hover:bg-jubilee-gold disabled:opacity-50 transition-colors">
             {loading ? "Creating account…" : "Create Account →"}
           </button>
+          <p className="text-center text-sm text-gray-500 pt-1">
+            Returning family?{" "}
+            <button type="button" onClick={() => { setMode("login"); setError(""); }} className="text-jubilee-navy font-medium hover:underline">
+              Sign in here
+            </button>
+          </p>
         </form>
       ) : (
         <form onSubmit={handleLogin} className="space-y-4">
@@ -141,6 +135,12 @@ export default function StepAccount({ onComplete }: Props) {
           <button type="submit" disabled={loading} className="w-full bg-jubilee-navy text-white py-2.5 rounded-lg font-medium hover:bg-jubilee-gold disabled:opacity-50 transition-colors">
             {loading ? "Signing in…" : "Sign In →"}
           </button>
+          <p className="text-center text-sm text-gray-500 pt-1">
+            New family?{" "}
+            <button type="button" onClick={() => { setMode("create"); setError(""); }} className="text-jubilee-navy font-medium hover:underline">
+              Create an account
+            </button>
+          </p>
         </form>
       )}
     </div>
