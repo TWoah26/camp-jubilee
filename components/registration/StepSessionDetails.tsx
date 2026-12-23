@@ -29,6 +29,7 @@ export default function StepSessionDetails({ camperProfile, onComplete, onBack }
   const inputCls = "w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-jubilee-gold";
 
   function spotsLabel(session: any) {
+    if (session.waitlist_only) return { text: "Waitlist only — no spots available", color: "text-amber-600" };
     const isGirl = camperProfile.gender === "female";
     const capacity = isGirl ? session.girls_capacity : session.boys_capacity;
     const enrolled = isGirl ? session.girls_enrolled : session.boys_enrolled;
@@ -97,7 +98,7 @@ export default function StepSessionDetails({ camperProfile, onComplete, onBack }
         )}
       </div>
 
-      {selectedSessionId && (() => { const s = sessions.find(s => s.id === selectedSessionId); const cap = camperProfile.gender === "female" ? s?.girls_capacity : s?.boys_capacity; const enrolled = camperProfile.gender === "female" ? s?.girls_enrolled : s?.boys_enrolled; return cap !== null && cap !== undefined && (cap - enrolled) <= 0; })() && (
+      {selectedSessionId && sessions.find(s => s.id === selectedSessionId)?.waitlist_only && (
         <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
           <p className="font-semibold text-amber-800 text-sm mb-1">This session is full</p>
           <p className="text-sm text-amber-700">You can still complete registration and your camper will be added to the waitlist. We'll contact you right away if a spot opens up. No payment is required now.</p>
