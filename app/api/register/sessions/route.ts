@@ -6,7 +6,7 @@ export async function GET() {
 
   const { data: sessions, error: sessionsError } = await admin
     .from("sessions")
-    .select("id, name, start_date, end_date, boys_capacity, girls_capacity, grade_min, grade_max, is_active, waitlist_only")
+    .select("id, name, start_date, end_date, boys_capacity, girls_capacity, grade_min, grade_max, is_active")
     .eq("session_closed", false)
     .eq("is_active", true)
     .order("start_date", { ascending: true });
