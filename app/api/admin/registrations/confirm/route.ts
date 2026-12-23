@@ -1,5 +1,6 @@
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
+import { buildScheduledEmailDates } from "@/lib/email";
 
 export async function POST(req: Request) {
   const supabase = await createClient();
@@ -29,6 +30,34 @@ export async function POST(req: Request) {
     await syncCamperFromRegistration(registration_id);
   } catch (e) {
     console.error("syncCamperFromRegistration failed:", e);
+  }
+
+  // Schedule confirmation and reminder emails (same as Square callback flow)
+  try {
+    const { data: reg } = await admin
+      .from("registrations")
+      .select("*, session:sessions(name, start_date, end_date), submitted_by_user:users!submitted_by(name, email)")
+      .eq("id", registration_id)
+      .single();
+
+    if (reg?.submitted_by_user?.email && reg?.session) {
+      const scheduledDates = buildScheduledEmailDates(reg.session.start_date);
+      const emailRows = [
+        { template_key: "registration_confirmed", send_at: now },
+        ...Object.entries(scheduledDates).map(([key, date]) => ({
+          template_key: key,
+          send_at: (date as Date).toISOString(),
+        })),
+      ].map(row => ({
+        ...row,
+        registration_id,
+        recipient_email: reg.submitted_by_user.email,
+        status: "pending" as const,
+      }));
+      await admin.from("scheduled_emails").insert(emailRows);
+    }
+  } catch (e) {
+    console.error("Email scheduling after admin confirm failed:", e);
   }
 
   return NextResponse.json({ success: true });

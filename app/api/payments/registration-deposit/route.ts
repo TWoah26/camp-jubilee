@@ -13,7 +13,8 @@ export async function POST(req: Request) {
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const body = await req.json();
-  const { parent_id, registrations, deposit_amount = 5000 } = body;
+  const { parent_id, registrations } = body;
+  const deposit_amount = 5000; // Always enforce server-side; never trust client
 
   // Normalize: support both single (legacy) and multi-camper payloads
   const items: { registration_id: string; camper_name: string; session_name: string }[] =

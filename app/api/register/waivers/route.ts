@@ -10,6 +10,16 @@ export async function POST(req: Request) {
   const now = new Date().toISOString();
 
   const admin = await createAdminClient();
+
+  // Verify this registration belongs to the authenticated user
+  const { data: ownership } = await admin
+    .from("registrations")
+    .select("id")
+    .eq("id", registration_id)
+    .eq("submitted_by", user.id)
+    .single();
+  if (!ownership) return NextResponse.json({ error: "Not found" }, { status: 404 });
+
   const { error } = await admin
     .from("registrations")
     .update({

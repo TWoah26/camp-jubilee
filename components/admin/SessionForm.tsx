@@ -84,7 +84,8 @@ export default function SessionForm({ sessions, archivedSessions = [], sessionSt
             </div>
             <div className="flex gap-2 items-center">
               {s.session_closed && <span className="bg-gray-200 text-gray-600 text-xs px-2 py-1 rounded-full">Closed</span>}
-              {s.is_active && !s.session_closed && <span className="bg-jubilee-navy text-white text-xs px-2 py-1 rounded-full">Active</span>}
+              {s.waitlist_only && !s.session_closed && <span className="bg-orange-100 text-orange-700 text-xs px-2 py-1 rounded-full">Waitlist Only</span>}
+              {s.is_active && !s.session_closed && !s.waitlist_only && <span className="bg-jubilee-navy text-white text-xs px-2 py-1 rounded-full">Active</span>}
               {!s.is_active && !s.session_closed && <span className="bg-jubilee-gold/20 text-jubilee-brown text-xs px-2 py-1 rounded-full">Upcoming</span>}
             </div>
           </div>
@@ -134,6 +135,14 @@ export default function SessionForm({ sessions, archivedSessions = [], sessionSt
                 {loading === `${s.id}-is_active` ? "..." : s.is_active ? "Deactivate Session" : "Activate Session"}
               </button>
             )}
+            <button
+              onClick={() => handleToggle(s.id, "waitlist_only", s.waitlist_only)}
+              disabled={loading !== null}
+              className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${s.waitlist_only ? "bg-orange-100 text-orange-700 hover:bg-orange-200" : "bg-gray-100 text-gray-600 hover:bg-gray-200"}`}
+              title={s.waitlist_only ? "All new registrations go to waitlist. Click to allow normal registration again." : "Lock camp — all new registrations will go to waitlist instead of confirming."}
+            >
+              {loading === `${s.id}-waitlist_only` ? "..." : s.waitlist_only ? "Waitlist Mode ON" : "Lock to Waitlist"}
+            </button>
             <button
               onClick={() => handleToggle(s.id, "show_cabin_info", s.show_cabin_info)}
               disabled={loading !== null}

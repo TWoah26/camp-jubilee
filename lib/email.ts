@@ -89,12 +89,22 @@ export function buildScheduledEmailDates(sessionStartDate: string): Record<strin
     "1_week_reminder": new Date(start.getTime() - 7 * 24 * 60 * 60 * 1000),
   };
 
-  // If the milestone has already passed, send within the next hour
+  // If a milestone is less than 7 days before the session, skip it (too late to be useful).
+  // If it already passed but is still within the useful window, send within the next hour.
+  // If ALL milestones are within 7 days (late registration), send a "camp_is_soon" email instead.
   const catchUpDate = new Date(now.getTime() + 60 * 60 * 1000);
+  const sevenDaysCutoff = new Date(start.getTime() - 7 * 24 * 60 * 60 * 1000);
   for (const key of Object.keys(milestones)) {
-    if (milestones[key] < now) {
+    if (milestones[key] >= sevenDaysCutoff) {
+      delete milestones[key];
+    } else if (milestones[key] < now) {
       milestones[key] = catchUpDate;
     }
+  }
+
+  // If no reminders survived (registered within 7 days of camp), send one consolidated "camp is soon" email
+  if (Object.keys(milestones).length === 0 && start > now) {
+    milestones["camp_is_soon"] = catchUpDate;
   }
 
   return milestones;

@@ -14,12 +14,13 @@ export async function POST(req: Request) {
 
   const { data: session, error: sessionError } = await admin
     .from("sessions")
-    .select("id, boys_capacity, girls_capacity, session_closed")
+    .select("id, name, start_date, end_date, boys_capacity, girls_capacity, session_closed, is_active, waitlist_only")
     .eq("id", session_id)
     .single();
 
   if (sessionError || !session) return NextResponse.json({ error: "Session not found" }, { status: 404 });
   if (session.session_closed) return NextResponse.json({ error: "Session is closed" }, { status: 400 });
+  if (!session.is_active) return NextResponse.json({ error: "Session is not open for registration" }, { status: 400 });
 
   // Block re-registration if already confirmed or paid
   const { data: existingReg } = await admin
@@ -41,7 +42,7 @@ export async function POST(req: Request) {
 
   const { data: camper } = await admin
     .from("camper_profiles")
-    .select("gender")
+    .select("gender, first_name, last_name")
     .eq("id", camper_profile_id)
     .single();
 
@@ -57,7 +58,9 @@ export async function POST(req: Request) {
   const girlsEnrolled = (enrollments ?? []).filter((e: any) => e.camper_profile?.gender === "female").length;
 
   let status = "pending_payment";
-  if (gender === "male" && session.boys_capacity !== null && boysEnrolled >= session.boys_capacity) {
+  if (session.waitlist_only) {
+    status = "waitlisted";
+  } else if (gender === "male" && session.boys_capacity !== null && boysEnrolled >= session.boys_capacity) {
     status = "waitlisted";
   } else if (gender === "female" && session.girls_capacity !== null && girlsEnrolled >= session.girls_capacity) {
     status = "waitlisted";
@@ -88,6 +91,32 @@ export async function POST(req: Request) {
     await syncCamperFromRegistration(registration.id);
   } catch (e) {
     console.error("syncCamperFromRegistration at registration failed:", e);
+  }
+
+  // Send waitlist confirmation email if waitlisted
+  if (status === "waitlisted") {
+    try {
+      const { data: parent } = await admin.from("users").select("name, email").eq("id", user.id).single();
+      const { data: template } = await admin.from("email_templates").select("subject, body").eq("key", "registration_waitlisted").single();
+      if (parent?.email && template) {
+        const { sendEmail } = await import("@/lib/email");
+        const startDate = new Date(session.start_date).toLocaleDateString("en-US", { month: "long", day: "numeric" });
+        const endDate = new Date(session.end_date).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+        await sendEmail({
+          to: parent.email,
+          subject: template.subject,
+          body: template.body,
+          vars: {
+            parent_name: parent.name ?? "there",
+            camper_name: camper ? `${camper.first_name} ${camper.last_name}`.trim() : "your camper",
+            session_name: session.name,
+            session_dates: `${startDate} – ${endDate}`,
+          },
+        });
+      }
+    } catch (e) {
+      console.error("Waitlist email failed:", e);
+    }
   }
 
   return NextResponse.json({ success: true, registration, waitlisted: status === "waitlisted" });

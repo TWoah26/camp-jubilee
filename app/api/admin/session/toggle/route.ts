@@ -12,7 +12,7 @@ export async function POST(req: Request) {
     if (!["director","administrator"].includes(profile?.role)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
     const { session_id, field, value } = await req.json();
-    if (!["is_active", "show_cabin_info"].includes(field)) {
+    if (!["is_active", "show_cabin_info", "waitlist_only"].includes(field)) {
       return NextResponse.json({ error: "Invalid field" }, { status: 400 });
     }
 
