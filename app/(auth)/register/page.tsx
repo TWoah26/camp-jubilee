@@ -132,7 +132,7 @@ export default function RegisterPage() {
                 onComplete={(p) => {
                   setSelectedCamperProfile(p);
                   setAddingNewCamper(false);
-                  setStep(4);
+                  // Return to camper list so they can add another or click Register
                 }}
                 onBack={() => setAddingNewCamper(false)}
               />
@@ -169,12 +169,12 @@ export default function RegisterPage() {
           )}
 
           {step === 6 && user && (
-            <CartCheckout parentId={user.id} />
+            <CartCheckout parentId={user.id} onAddAnother={handleAddAnother} />
           )}
         </div>
 
         <p className="text-center text-xs text-gray-400 mt-4">
-          Questions? <a href="mailto:info@campjubilee.org" className="hover:underline">info@campjubilee.org</a>
+          Questions? <a href="mailto:office@campjubilee.org" className="hover:underline">office@campjubilee.org</a>
         </p>
       </div>
     </div>

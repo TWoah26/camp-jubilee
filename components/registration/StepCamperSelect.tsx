@@ -34,7 +34,8 @@ export default function StepCamperSelect({ parentId, onSelect, onAddNew }: Props
           <p className="mb-4">No campers added yet. Add your first camper below.</p>
         </div>
       ) : (
-        <div className="space-y-3">
+        <p className="text-sm text-gray-500 mb-3">Select a camper to pick their session and complete their registration.</p>
+      <div className="space-y-3">
           {profiles.map((profile: any) => (
             <div key={profile.id} className="bg-white rounded-2xl shadow p-4 flex items-center justify-between">
               <div>
@@ -45,7 +46,7 @@ export default function StepCamperSelect({ parentId, onSelect, onAddNew }: Props
                 onClick={() => onSelect(profile)}
                 className="bg-jubilee-navy text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-jubilee-gold transition-colors"
               >
-                Register
+                Select →
               </button>
             </div>
           ))}

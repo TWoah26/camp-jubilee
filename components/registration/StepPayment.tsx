@@ -114,7 +114,7 @@ export default function StepPayment({ registrationId, camperName, sessionName, p
       </div>
       <p className="text-sm text-center text-gray-500">
         Questions? Email us at{" "}
-        <a href="mailto:info@campjubilee.org" className="text-jubilee-navy hover:underline">info@campjubilee.org</a>
+        <a href="mailto:office@campjubilee.org" className="text-jubilee-navy hover:underline">office@campjubilee.org</a>
       </p>
       <button type="button" onClick={onBack} className="w-full border border-gray-300 text-gray-700 py-2.5 rounded-lg font-medium hover:bg-gray-50 transition-colors">← Back</button>
     </div>

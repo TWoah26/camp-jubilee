@@ -5,9 +5,10 @@ import Link from "next/link";
 
 interface Props {
   parentId: string;
+  onAddAnother?: () => void;
 }
 
-export default function CartCheckout({ parentId }: Props) {
+export default function CartCheckout({ parentId, onAddAnother }: Props) {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [promoCode, setPromoCode] = useState("");
@@ -150,9 +151,15 @@ export default function CartCheckout({ parentId }: Props) {
         </button>
       )}
 
-      <Link href="/dashboard" className="block w-full text-center border border-jubilee-navy text-jubilee-navy py-2.5 rounded-lg font-medium hover:bg-jubilee-navy/5 transition-colors">
-        + Add Another Camper
-      </Link>
+      {onAddAnother ? (
+        <button onClick={onAddAnother} className="block w-full text-center border border-jubilee-navy text-jubilee-navy py-2.5 rounded-lg font-medium hover:bg-jubilee-navy/5 transition-colors">
+          + Add Another Camper
+        </button>
+      ) : (
+        <Link href="/register" className="block w-full text-center border border-jubilee-navy text-jubilee-navy py-2.5 rounded-lg font-medium hover:bg-jubilee-navy/5 transition-colors">
+          + Add Another Camper
+        </Link>
+      )}
 
       {confirmed.length > 0 && (
         <form onSubmit={handlePromo} className="flex gap-2">
