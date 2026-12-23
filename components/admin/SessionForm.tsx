@@ -18,7 +18,7 @@ export default function SessionForm({ sessions, archivedSessions = [], sessionSt
   const [form, setForm] = useState({ name: "", start_date: "", end_date: "", deposit_amount: "", tuition_amount: "", deposit_due_date: "", tuition_due_date: "" });
   const [depositDueWithReg, setDepositDueWithReg] = useState(true);
 
-  const handleToggle = async (sessionId: string, field: "is_active" | "show_cabin_info", current: boolean) => {
+  const handleToggle = async (sessionId: string, field: "is_active" | "show_cabin_info" | "waitlist_only", current: boolean) => {
     setLoading(`${sessionId}-${field}`);
     await fetch("/api/admin/session/toggle", {
       method: "POST",
