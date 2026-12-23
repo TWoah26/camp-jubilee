@@ -80,6 +80,29 @@ export default function CartCheckout({ parentId }: Props) {
     );
   }
 
+  // All campers are waitlisted — no payment needed, show completion state
+  if (confirmed.length === 0 && waitlisted.length > 0) {
+    return (
+      <div className="space-y-5">
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-5">
+          <p className="font-semibold text-amber-800 mb-1">You're on the waitlist!</p>
+          <p className="text-sm text-amber-700 mb-3">
+            {waitlisted.length === 1
+              ? `${waitlisted[0].camperName} has been added to the waitlist for ${waitlisted[0].sessionName}.`
+              : `${waitlisted.map(w => w.camperName).join(" and ")} have been added to the waitlist.`}
+          </p>
+          <p className="text-sm text-amber-700">We'll contact you right away if a spot opens up. No payment is required unless a spot becomes available. Check your email for a confirmation.</p>
+        </div>
+        <Link href="/dashboard" className="block w-full text-center bg-jubilee-navy text-white py-3 rounded-lg font-semibold hover:bg-jubilee-gold transition-colors">
+          Back to Dashboard
+        </Link>
+        <Link href="/register" onClick={() => clearCart()} className="block w-full text-center border border-jubilee-navy text-jubilee-navy py-2.5 rounded-lg font-medium hover:bg-jubilee-navy/5 transition-colors">
+          + Register Another Camper
+        </Link>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-5">
       {confirmed.length > 0 && (
@@ -112,10 +135,12 @@ export default function CartCheckout({ parentId }: Props) {
         </div>
       )}
 
-      <div className="text-sm text-gray-600 space-y-1">
-        <p>Your camper&apos;s spot(s) at camp will not be reserved until the deposit is received. This deposit is fully refundable until 2 weeks prior to the start of camp.</p>
-        <p className="text-xs text-gray-400">*Prefer to pay by check or in person? Stop by the Visalia CRC office or mail to 1030 S Linwood St. Visalia CA 93277 with &quot;Camp Jubilee Registration&quot; in the memo line.</p>
-      </div>
+      {confirmed.length > 0 && (
+        <div className="text-sm text-gray-600 space-y-1">
+          <p>Your camper&apos;s spot(s) at camp will not be reserved until the deposit is received. This deposit is fully refundable until 2 weeks prior to the start of camp.</p>
+          <p className="text-xs text-gray-400">*Prefer to pay by check or in person? Stop by the Visalia CRC office or mail to 1030 S Linwood St. Visalia CA 93277 with &quot;Camp Jubilee Registration&quot; in the memo line.</p>
+        </div>
+      )}
 
       {error && <p className="text-red-600 text-sm">{error}</p>}
 
