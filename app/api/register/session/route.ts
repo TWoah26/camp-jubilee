@@ -14,7 +14,7 @@ export async function POST(req: Request) {
 
   const { data: session, error: sessionError } = await admin
     .from("sessions")
-    .select("id, name, start_date, end_date, boys_capacity, girls_capacity, session_closed, is_active, waitlist_only")
+    .select("id, name, start_date, end_date, boys_capacity, girls_capacity, session_closed, is_active")
     .eq("id", session_id)
     .single();
 
@@ -58,9 +58,7 @@ export async function POST(req: Request) {
   const girlsEnrolled = (enrollments ?? []).filter((e: any) => e.camper_profile?.gender === "female").length;
 
   let status = "pending_payment";
-  if (session.waitlist_only) {
-    status = "waitlisted";
-  } else if (gender === "male" && session.boys_capacity !== null && boysEnrolled >= session.boys_capacity) {
+  if (gender === "male" && session.boys_capacity !== null && boysEnrolled >= session.boys_capacity) {
     status = "waitlisted";
   } else if (gender === "female" && session.girls_capacity !== null && girlsEnrolled >= session.girls_capacity) {
     status = "waitlisted";
