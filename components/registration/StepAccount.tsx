@@ -85,6 +85,25 @@ export default function StepAccount({ onComplete }: Props) {
         ))}
       </div>
 
+      {mode === "create" && (
+        <div className="bg-jubilee-navy/5 rounded-xl p-4 mb-5 space-y-2">
+          <p className="text-xs font-semibold text-jubilee-navy uppercase tracking-wider">Your Family Account includes</p>
+          {[
+            ["One-click registration next year", "Your info and camper profiles are saved — no re-entering everything."],
+            ["Camper store account", "Add funds before camp so your camper can shop during the week."],
+            ["Photos & messages during camp", "Staff post updates and photos you can access any time from your account."],
+          ].map(([title, detail]) => (
+            <div key={title} className="flex gap-2">
+              <span className="text-jubilee-gold font-bold mt-0.5">✓</span>
+              <div>
+                <p className="text-sm font-medium text-jubilee-navy">{title}</p>
+                <p className="text-xs text-gray-500">{detail}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
       {mode === "create" ? (
         <form onSubmit={handleCreate} className="space-y-4">
           <div>

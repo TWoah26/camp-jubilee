@@ -73,6 +73,11 @@ export default function RegisterPage() {
             </span>
           </Link>
           <p className="text-gray-500 text-sm mt-1">Camp Registration</p>
+          {step === 1 && (
+            <p className="text-gray-500 text-sm mt-3 max-w-sm mx-auto leading-relaxed">
+              Your <strong className="text-jubilee-navy">Family Account</strong> keeps all your campers, payments, and camp communications in one place — and makes returning next year a one-click process.
+            </p>
+          )}
         </div>
 
         {/* Progress indicator */}
