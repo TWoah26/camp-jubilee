@@ -4,6 +4,7 @@ import AppShell from "@/components/AppShell";
 import SessionFilter from "@/components/admin/SessionFilter";
 import CancelRegistrationButton from "@/components/admin/CancelRegistrationButton";
 import ConfirmRegistrationButton from "@/components/admin/ConfirmRegistrationButton";
+import PromoteWaitlistButton from "@/components/admin/PromoteWaitlistButton";
 
 export const dynamic = "force-dynamic";
 
@@ -68,10 +69,15 @@ export default async function RegistrationsPage({
   const { data: registrations } = await query;
 
   const regs = registrations ?? [];
+  // Waitlist sorted ascending (oldest = first in line), others newest first
+  const waitlistRegs = regs
+    .filter((r: any) => r.status === "waitlisted")
+    .sort((a: any, b: any) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+  const activeRegs = regs.filter((r: any) => r.status !== "waitlisted");
   const total = regs.length;
   const confirmed = regs.filter((r: any) => r.status === "confirmed").length;
   const pending = regs.filter((r: any) => r.status === "pending_payment").length;
-  const waitlisted = regs.filter((r: any) => r.status === "waitlisted").length;
+  const waitlisted = waitlistRegs.length;
 
   return (
     <AppShell role={profile.role} userName={profile.name}>
@@ -94,8 +100,67 @@ export default async function RegistrationsPage({
           ))}
         </div>
 
+        {/* Waitlist section */}
+        {waitlistRegs.length > 0 && (
+          <div className="mb-8">
+            <h2 className="text-lg font-semibold text-jubilee-navy mb-3">
+              Waitlist <span className="text-sm font-normal text-gray-500">(in order — #1 is first to be promoted)</span>
+            </h2>
+            <div className="bg-white rounded-2xl shadow overflow-x-auto">
+              <table className="w-full min-w-[800px] text-sm">
+                <thead className="bg-amber-50 border-b border-amber-100">
+                  <tr>
+                    {["#", "Camper", "Parent", "Session", "Tuition", "Registered", ""].map(h => (
+                      <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-amber-700 uppercase tracking-wider">{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {waitlistRegs.map((reg: any, i: number) => (
+                    <tr key={reg.id} className="hover:bg-amber-50 transition-colors">
+                      <td className="px-4 py-3 font-bold text-amber-600">#{i + 1}</td>
+                      <td className="px-4 py-3 font-medium text-jubilee-navy">
+                        {reg.camper_profile?.first_name} {reg.camper_profile?.last_name}
+                      </td>
+                      <td className="px-4 py-3">
+                        <p>{reg.submitted_by_user?.name}</p>
+                        <p className="text-xs text-gray-400">{reg.submitted_by_user?.email}</p>
+                      </td>
+                      <td className="px-4 py-3">{reg.session?.name}</td>
+                      <td className="px-4 py-3 text-gray-600">
+                        {reg.tuition_commitment ? tuitionLabel[reg.tuition_commitment] ?? reg.tuition_commitment : "—"}
+                      </td>
+                      <td className="px-4 py-3 text-gray-400 text-xs">
+                        {new Date(reg.created_at).toLocaleDateString()}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex flex-col gap-1">
+                          <PromoteWaitlistButton
+                            registrationId={reg.id}
+                            camperName={`${reg.camper_profile?.first_name} ${reg.camper_profile?.last_name}`}
+                            status={reg.status}
+                          />
+                          <CancelRegistrationButton
+                            registrationId={reg.id}
+                            camperName={`${reg.camper_profile?.first_name} ${reg.camper_profile?.last_name}`}
+                            depositPaid={!!reg.deposit_paid}
+                            status={reg.status}
+                            sessionStartDate={reg.session?.start_date ?? null}
+                            amountPaidCents={reg.square_payment_amount_cents ?? 5000}
+                          />
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* Main roster */}
         <div className="bg-white rounded-2xl shadow overflow-x-auto">
-          {regs.length === 0 ? (
+          {activeRegs.length === 0 ? (
             <div className="text-center py-12 text-gray-400">No registrations yet.</div>
           ) : (
             <table className="w-full min-w-[800px] text-sm">
@@ -107,7 +172,7 @@ export default async function RegistrationsPage({
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {regs.map((reg: any) => {
+                {activeRegs.map((reg: any) => {
                   const chip = statusChip(reg.status);
                   return (
                     <tr key={reg.id} className="hover:bg-gray-50 transition-colors">
