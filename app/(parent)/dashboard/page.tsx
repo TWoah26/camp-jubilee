@@ -131,7 +131,7 @@ export default async function DashboardPage() {
           <div className="grid gap-4 sm:grid-cols-2">
             {profileLinks.map((pl: any) => {
               const cp = pl.camper_profile;
-              const activeReg = (cp.registrations ?? []).find((r: any) => r.status === "confirmed" || r.status === "pending_payment");
+              const activeReg = (cp.registrations ?? []).find((r: any) => ["confirmed", "pending_payment", "waitlisted"].includes(r.status));
               return (
                 <Link
                   key={pl.id}
@@ -148,7 +148,7 @@ export default async function DashboardPage() {
                         <p className="text-xs text-jubilee-gold font-medium">{activeReg.session.name}</p>
                       )}
                       <p className="text-sm text-gray-500">
-                        {activeReg ? (activeReg.status === "confirmed" ? "✓ Registered" : "⏳ Pending payment") : "Tap to register →"}
+                        {activeReg ? (activeReg.status === "confirmed" ? "✓ Registered" : activeReg.status === "waitlisted" ? "⏳ On waitlist" : "⏳ Pending payment") : "Tap to register →"}
                       </p>
                     </div>
                     <span className="text-gray-400">→</span>
