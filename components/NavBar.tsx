@@ -40,6 +40,7 @@ const adminLinks = [
   { href: "/admin/staff", label: "Staff", icon: "🙋" },
   { href: "/admin/session", label: "Session", icon: "⚙️" },
   { href: "/admin/info", label: "Info Pages", icon: "📝" },
+  { href: "/admin/emails", label: "Emails", icon: "📧" },
   { href: "/admin/users", label: "Users", icon: "👥" },
 ];
 
