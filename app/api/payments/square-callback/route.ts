@@ -209,7 +209,7 @@ export async function GET(req: Request) {
 
         const { data: reg } = await supabase
           .from("registrations")
-          .select("*, session:sessions(name, start_date, end_date), submitted_by_user:users!submitted_by(name, email)")
+          .select("*, camper_profile:camper_profiles(id, first_name, last_name), session:sessions(name, start_date, end_date), submitted_by_user:users!submitted_by(name, email)")
           .eq("id", registrationId)
           .single();
 
@@ -221,21 +221,61 @@ export async function GET(req: Request) {
           console.error("syncCamperFromRegistration failed:", e);
         }
 
+        // Record deposit in tuition_payments so it shows in Finances and balance calcs
+        if (parentId) {
+          const { data: syncedCamper } = await supabase
+            .from("campers")
+            .select("id")
+            .eq("registration_id", registrationId)
+            .maybeSingle();
+          if (syncedCamper?.id) {
+            const { error: tpErr } = await supabase.from("tuition_payments").insert({
+              camper_id: syncedCamper.id,
+              parent_id: parentId,
+              amount: 50,
+              type: "deposit",
+              payment_method: "square",
+              square_payment_id: orderId ?? null,
+              session_id: reg?.session_id ?? null,
+            });
+            if (tpErr) console.error("Deposit tuition_payment insert:", tpErr.message);
+          }
+        }
+
         if (reg?.submitted_by_user?.email && reg?.session) {
+          // Send confirmation email immediately
+          try {
+            const { data: template } = await supabase.from("email_templates").select("subject, body").eq("key", "registration_confirmed").single();
+            if (template) {
+              const startDate = new Date(reg.session.start_date).toLocaleDateString("en-US", { month: "long", day: "numeric" });
+              const endDate = new Date(reg.session.end_date).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+              await sendEmail({
+                to: reg.submitted_by_user.email,
+                subject: template.subject,
+                body: template.body,
+                vars: {
+                  parent_name: reg.submitted_by_user.name ?? "there",
+                  camper_name: reg.camper_profile ? `${reg.camper_profile.first_name} ${reg.camper_profile.last_name}`.trim() : "your camper",
+                  session_name: reg.session.name,
+                  session_dates: `${startDate} – ${endDate}`,
+                  tuition_commitment: reg.tuition_commitment ?? "",
+                },
+              });
+            }
+          } catch (e) {
+            console.error("Confirmation email failed:", e);
+          }
+
+          // Schedule reminder emails
           const scheduledDates = buildScheduledEmailDates(reg.session.start_date);
-          const emailRows = [
-            { template_key: "registration_confirmed", send_at: now },
-            ...Object.entries(scheduledDates).map(([key, date]) => ({
-              template_key: key,
-              send_at: (date as Date).toISOString(),
-            })),
-          ].map(row => ({
-            ...row,
+          const emailRows = Object.entries(scheduledDates).map(([key, date]) => ({
+            template_key: key,
+            send_at: (date as Date).toISOString(),
             registration_id: registrationId,
             recipient_email: reg.submitted_by_user.email,
             status: "pending" as const,
           }));
-          await supabase.from("scheduled_emails").insert(emailRows);
+          if (emailRows.length) await supabase.from("scheduled_emails").insert(emailRows);
         }
       }
 
