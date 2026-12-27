@@ -50,8 +50,9 @@ export async function POST(req: Request) {
       },
     });
     return NextResponse.json({ payment_link: response.paymentLink?.url });
-  } catch (err) {
+  } catch (err: any) {
+    const detail = err?.errors?.[0]?.detail ?? err?.message ?? String(err);
     console.error("Registration deposit error:", err);
-    return NextResponse.json({ error: "Failed to create payment link" }, { status: 500 });
+    return NextResponse.json({ error: `Failed to create payment link: ${detail}` }, { status: 500 });
   }
 }
