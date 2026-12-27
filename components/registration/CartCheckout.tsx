@@ -97,9 +97,15 @@ export default function CartCheckout({ parentId, onAddAnother }: Props) {
         <Link href="/dashboard" className="block w-full text-center bg-jubilee-navy text-white py-3 rounded-lg font-semibold hover:bg-jubilee-gold transition-colors">
           Back to Dashboard
         </Link>
-        <Link href="/register" onClick={() => clearCart()} className="block w-full text-center border border-jubilee-navy text-jubilee-navy py-2.5 rounded-lg font-medium hover:bg-jubilee-navy/5 transition-colors">
-          + Register Another Camper
-        </Link>
+        {onAddAnother ? (
+          <button onClick={() => { clearCart(); onAddAnother(); }} className="block w-full text-center border border-jubilee-navy text-jubilee-navy py-2.5 rounded-lg font-medium hover:bg-jubilee-navy/5 transition-colors">
+            + Register Another Camper
+          </button>
+        ) : (
+          <Link href="/register" onClick={() => clearCart()} className="block w-full text-center border border-jubilee-navy text-jubilee-navy py-2.5 rounded-lg font-medium hover:bg-jubilee-navy/5 transition-colors">
+            + Register Another Camper
+          </Link>
+        )}
       </div>
     );
   }
