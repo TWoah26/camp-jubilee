@@ -29,6 +29,9 @@ export default function CamperProfilePage({ camper, parentId, parentName }: Prop
     has_food_needs: camper.has_food_needs ?? false,
     food_needs_details: camper.food_needs_details ?? "",
   });
+  const [medications, setMedications] = useState<{ name: string; dosage: string; frequency: string; is_temporary: boolean; notes: string }[]>(
+    (camper.medications ?? []).map((m: any) => ({ name: m.name, dosage: m.dosage ?? "", frequency: m.frequency ?? "", is_temporary: m.is_temporary ?? false, notes: m.notes ?? "" }))
+  );
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
 
@@ -79,7 +82,7 @@ export default function CamperProfilePage({ camper, parentId, parentName }: Prop
     const res = await fetch("/api/register/camper-profile", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: camper.id, ...form }),
+      body: JSON.stringify({ id: camper.id, ...form, medications: form.has_medications ? medications : [] }),
     });
     setSaving(false);
     if (!res.ok) { setSaveError("Failed to save. Please try again."); return; }
@@ -165,9 +168,33 @@ export default function CamperProfilePage({ camper, parentId, parentName }: Prop
                 <textarea className={inputCls + " resize-none"} rows={2} placeholder="Describe allergies…" value={form.allergy_details} onChange={e => setForm(f => ({ ...f, allergy_details: e.target.value }))} />
               )}
               <label className="flex items-center gap-2 cursor-pointer">
-                <input type="checkbox" checked={form.has_medications} onChange={e => setForm(f => ({ ...f, has_medications: e.target.checked }))} className="accent-jubilee-navy" />
+                <input type="checkbox" checked={form.has_medications} onChange={e => {
+                  const checked = e.target.checked;
+                  setForm(f => ({ ...f, has_medications: checked }));
+                  if (checked && medications.length === 0) setMedications([{ name: "", dosage: "", frequency: "", is_temporary: false, notes: "" }]);
+                }} className="accent-jubilee-navy" />
                 <span className="text-sm">Takes medications</span>
               </label>
+              {form.has_medications && (
+                <div className="space-y-3 ml-6">
+                  {medications.map((med, i) => (
+                    <div key={i} className="bg-gray-50 rounded-lg p-3 space-y-2">
+                      <div className="grid grid-cols-3 gap-2">
+                        <input className={inputCls} placeholder="Medication name" value={med.name} onChange={e => setMedications(ms => ms.map((m, j) => j === i ? { ...m, name: e.target.value } : m))} />
+                        <input className={inputCls} placeholder="Dosage" value={med.dosage} onChange={e => setMedications(ms => ms.map((m, j) => j === i ? { ...m, dosage: e.target.value } : m))} />
+                        <input className={inputCls} placeholder="Frequency" value={med.frequency} onChange={e => setMedications(ms => ms.map((m, j) => j === i ? { ...m, frequency: e.target.value } : m))} />
+                      </div>
+                      <label className="flex items-center gap-2 text-xs text-gray-600">
+                        <input type="checkbox" checked={med.is_temporary} onChange={e => setMedications(ms => ms.map((m, j) => j === i ? { ...m, is_temporary: e.target.checked } : m))} className="accent-jubilee-navy" />
+                        Temporary (e.g. antibiotics)
+                      </label>
+                      <input className={inputCls} placeholder="Notes (optional)" value={med.notes} onChange={e => setMedications(ms => ms.map((m, j) => j === i ? { ...m, notes: e.target.value } : m))} />
+                      <button type="button" onClick={() => setMedications(ms => ms.filter((_, j) => j !== i))} className="text-red-500 text-xs hover:underline">Remove</button>
+                    </div>
+                  ))}
+                  <button type="button" onClick={() => setMedications(ms => [...ms, { name: "", dosage: "", frequency: "", is_temporary: false, notes: "" }])} className="text-jubilee-navy text-xs hover:underline">+ Add Medication</button>
+                </div>
+              )}
               <label className="flex items-center gap-2 cursor-pointer">
                 <input type="checkbox" checked={form.has_food_needs} onChange={e => setForm(f => ({ ...f, has_food_needs: e.target.checked }))} className="accent-jubilee-navy" />
                 <span className="text-sm">Has dietary needs</span>

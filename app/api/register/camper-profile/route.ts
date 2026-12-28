@@ -18,12 +18,22 @@ export async function PATCH(req: Request) {
 
   if (!link) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
+  const { medications, ...profileFields } = fields;
+
   const admin = await createAdminClient();
   const { error } = await admin
     .from("camper_profiles")
-    .update({ ...fields, updated_at: new Date().toISOString() })
+    .update({ ...profileFields, updated_at: new Date().toISOString() })
     .eq("id", id);
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+  // Replace medications
+  await admin.from("medications").delete().eq("camper_profile_id", id);
+  if (medications && medications.length > 0) {
+    const rows = medications.map((m: any) => ({ ...m, camper_profile_id: id }));
+    await admin.from("medications").insert(rows);
+  }
+
   return NextResponse.json({ success: true });
 }
