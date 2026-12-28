@@ -5,6 +5,7 @@ import SessionFilter from "@/components/admin/SessionFilter";
 import CancelRegistrationButton from "@/components/admin/CancelRegistrationButton";
 import ConfirmRegistrationButton from "@/components/admin/ConfirmRegistrationButton";
 import PromoteWaitlistButton from "@/components/admin/PromoteWaitlistButton";
+import Link from "next/link";
 
 export const dynamic = "force-dynamic";
 
@@ -110,7 +111,7 @@ export default async function RegistrationsPage({
               <table className="w-full min-w-[800px] text-sm">
                 <thead className="bg-amber-50 border-b border-amber-100">
                   <tr>
-                    {["#", "Camper", "Parent", "Session", "Tuition", "Registered", ""].map(h => (
+                    {["#", "Camper", "Parent", "Session", "Tuition", "Amount", "Registered", ""].map(h => (
                       <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-amber-700 uppercase tracking-wider">{h}</th>
                     ))}
                   </tr>
@@ -130,11 +131,17 @@ export default async function RegistrationsPage({
                       <td className="px-4 py-3 text-gray-600">
                         {reg.tuition_commitment ? tuitionLabel[reg.tuition_commitment] ?? reg.tuition_commitment : "—"}
                       </td>
+                      <td className="px-4 py-3 text-gray-600">
+                        {reg.tuition_commitment_amount != null ? `$${Number(reg.tuition_commitment_amount).toFixed(0)}` : "—"}
+                      </td>
                       <td className="px-4 py-3 text-gray-400 text-xs">
                         {new Date(reg.created_at).toLocaleDateString()}
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex flex-col gap-1">
+                          <Link href={`/admin/families/${reg.submitted_by}`} className="text-xs text-jubilee-navy hover:text-jubilee-gold font-medium">
+                            View Family →
+                          </Link>
                           <PromoteWaitlistButton
                             registrationId={reg.id}
                             camperName={`${reg.camper_profile?.first_name} ${reg.camper_profile?.last_name}`}
@@ -166,7 +173,7 @@ export default async function RegistrationsPage({
             <table className="w-full min-w-[800px] text-sm">
               <thead className="bg-gray-50 border-b border-gray-200">
                 <tr>
-                  {["Camper", "Parent", "Session", "Status", "Tuition", "Deposit", "Date", ""].map(h => (
+                  {["Camper", "Parent", "Session", "Status", "Tuition", "Amount", "Deposit", "Date", ""].map(h => (
                     <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">{h}</th>
                   ))}
                 </tr>
@@ -193,6 +200,9 @@ export default async function RegistrationsPage({
                       <td className="px-4 py-3 text-gray-600">
                         {reg.tuition_commitment ? tuitionLabel[reg.tuition_commitment] ?? reg.tuition_commitment : "—"}
                       </td>
+                      <td className="px-4 py-3 text-gray-600">
+                        {reg.tuition_commitment_amount != null ? `$${Number(reg.tuition_commitment_amount).toFixed(0)}` : "—"}
+                      </td>
                       <td className="px-4 py-3">
                         {reg.deposit_paid
                           ? <span className="text-green-600 font-semibold">✓ Paid</span>
@@ -203,6 +213,9 @@ export default async function RegistrationsPage({
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex flex-col gap-1">
+                          <Link href={`/admin/families/${reg.submitted_by}`} className="text-xs text-jubilee-navy hover:text-jubilee-gold font-medium">
+                            View Family →
+                          </Link>
                           <ConfirmRegistrationButton
                             registrationId={reg.id}
                             camperName={`${reg.camper_profile?.first_name} ${reg.camper_profile?.last_name}`}

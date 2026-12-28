@@ -3,6 +3,7 @@ import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { getAdminSessionId } from "@/lib/admin-session";
 import AppShell from "@/components/AppShell";
 import ParentList from "@/components/admin/ParentList";
+import Link from "next/link";
 
 export const dynamic = "force-dynamic";
 
@@ -80,7 +81,7 @@ export default async function AdminParentsPage() {
             <div className="space-y-3">
               {newFamilies.map((f: any) => (
                 <div key={f.id} className="flex items-start justify-between py-2 border-b last:border-0">
-                  <div>
+                  <div className="flex-1">
                     <p className="font-medium text-sm text-jubilee-navy">{f.name}</p>
                     <p className="text-xs text-gray-400">{f.email}</p>
                     <p className="text-xs text-gray-400 mt-0.5">
@@ -101,6 +102,9 @@ export default async function AdminParentsPage() {
                       })}
                     </div>
                   </div>
+                  <Link href={`/admin/families/${f.id}`} className="ml-4 text-xs text-jubilee-navy hover:text-jubilee-gold font-medium whitespace-nowrap">
+                    View →
+                  </Link>
                 </div>
               ))}
             </div>
