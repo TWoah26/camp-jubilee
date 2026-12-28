@@ -3,6 +3,7 @@ export interface CartItem {
   camperName: string;
   sessionName: string;
   waitlisted: boolean;
+  tuitionCommitmentAmount: number; // total dollars they committed to pay
 }
 
 const KEY = "jubilee_reg_cart";

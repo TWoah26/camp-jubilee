@@ -14,30 +14,41 @@ export async function POST(req: Request) {
 
   const body = await req.json();
   const { parent_id, registrations } = body;
-  const deposit_amount = 5000; // Always enforce server-side; never trust client
+  const MIN_DEPOSIT_CENTS = 5000;
 
   // Normalize: support both single (legacy) and multi-camper payloads
-  const items: { registration_id: string; camper_name: string; session_name: string }[] =
+  const items: { registration_id: string; camper_name: string; session_name: string; amount_today: number }[] =
     registrations ?? [
       {
         registration_id: body.registration_id,
         camper_name: body.camper_name,
         session_name: body.session_name,
+        amount_today: 50,
       },
     ];
 
-  const idempotencyKey = `${parent_id}-reg-${items.map(i => i.registration_id).join("-")}`;
-  const registrationIds = items.map(i => i.registration_id).join(",");
+  // Server-side enforce minimum $50 per camper
+  const safeItems = items.map(i => ({
+    ...i,
+    amount_today: Math.max(50, Number(i.amount_today) || 50),
+  }));
+
+  const idempotencyKey = `${parent_id}-reg-${safeItems.map(i => i.registration_id).join("-")}`;
+  const registrationIds = safeItems.map(i => i.registration_id).join(",");
+  // Pass amounts (dollars) in callback URL so the callback can record exact amounts paid
+  const regAmounts = safeItems.map(i => `${i.registration_id}:${i.amount_today}`).join(",");
 
   try {
     const response = await squareClient.checkout.paymentLinks.create({
       idempotencyKey,
       order: {
         locationId: process.env.SQUARE_LOCATION_ID!,
-        lineItems: items.map(item => ({
-          name: `Camp Jubilee Deposit – ${item.camper_name} (${item.session_name})`,
+        lineItems: safeItems.map(item => ({
+          name: item.amount_today === 50
+            ? `Camp Jubilee Deposit – ${item.camper_name} (${item.session_name})`
+            : `Camp Jubilee Registration – ${item.camper_name} (${item.session_name})`,
           quantity: "1",
-          basePriceMoney: { amount: BigInt(deposit_amount), currency: "USD" },
+          basePriceMoney: { amount: BigInt(Math.max(MIN_DEPOSIT_CENTS, item.amount_today * 100)), currency: "USD" },
         })),
         metadata: {
           type: "registration_deposit",
@@ -46,7 +57,7 @@ export async function POST(req: Request) {
         },
       },
       checkoutOptions: {
-        redirectUrl: `${process.env.NEXT_PUBLIC_APP_URL}/api/payments/square-callback?type=registration_deposit_multi&registration_ids=${encodeURIComponent(registrationIds)}&parent_id=${parent_id}`,
+        redirectUrl: `${process.env.NEXT_PUBLIC_APP_URL}/api/payments/square-callback?type=registration_deposit_multi&registration_ids=${encodeURIComponent(registrationIds)}&reg_amounts=${encodeURIComponent(regAmounts)}&parent_id=${parent_id}`,
       },
     });
     return NextResponse.json({ payment_link: response.paymentLink?.url });

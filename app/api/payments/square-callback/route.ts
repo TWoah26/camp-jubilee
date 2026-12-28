@@ -185,6 +185,15 @@ export async function GET(req: Request) {
         return NextResponse.redirect(new URL("/dashboard?error=invalid_callback", BASE_URL));
       }
 
+      // Parse per-registration amounts paid today (dollars)
+      const regAmountsParam = searchParams.get("reg_amounts") ?? "";
+      const regAmounts: Record<string, number> = Object.fromEntries(
+        regAmountsParam.split(",").filter(Boolean).map(pair => {
+          const [id, amtStr] = pair.split(":");
+          return [id, parseFloat(amtStr) || 50];
+        })
+      );
+
       const now = new Date().toISOString();
       const { buildScheduledEmailDates } = await import("@/lib/email");
 
@@ -229,11 +238,12 @@ export async function GET(req: Request) {
             .eq("registration_id", registrationId)
             .maybeSingle();
           if (syncedCamper?.id) {
+            const amountPaid = regAmounts[registrationId] ?? 50;
             const { error: tpErr } = await supabase.from("tuition_payments").insert({
               camper_id: syncedCamper.id,
               parent_id: parentId,
-              amount: 50,
-              type: "deposit",
+              amount: amountPaid,
+              type: amountPaid <= 50 ? "deposit" : "tuition",
               payment_method: "square",
               square_payment_id: orderId ?? null,
               session_id: reg?.session_id ?? null,

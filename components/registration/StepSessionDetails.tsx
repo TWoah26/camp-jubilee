@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 
 interface Props {
   camperProfile: { id: string; first_name: string; last_name: string; gender: string };
-  onComplete: (result: { registrationId: string; waitlisted: boolean; sessionName: string }) => void;
+  onComplete: (result: { registrationId: string; waitlisted: boolean; sessionName: string; tuitionCommitmentAmount: number }) => void;
   onBack: () => void;
 }
 
@@ -56,13 +56,23 @@ export default function StepSessionDetails({ camperProfile, onComplete, onBack }
           tshirt_size: tshirtSize,
           cabin_mate_request: cabinMateRequest,
           tuition_commitment: tuitionCommitment,
-          tuition_commitment_amount: tuitionCommitment === "other" ? parseFloat(otherAmount) || null : null,
+          tuition_commitment_amount:
+            tuitionCommitment === "full" ? 575 :
+            tuitionCommitment === "double" ? 1150 :
+            tuitionCommitment === "deposit_only" ? 50 :
+            tuitionCommitment === "other" ? (parseFloat(otherAmount) || null) :
+            null,
         }),
       });
       const data = await res.json();
       if (!res.ok) { setSubmitError(data.error ?? "Failed to save"); return; }
       const session = sessions.find(s => s.id === selectedSessionId);
-      onComplete({ registrationId: data.registration.id, waitlisted: data.waitlisted, sessionName: session?.name ?? "" });
+      const commitmentAmount =
+        tuitionCommitment === "full" ? 575 :
+        tuitionCommitment === "double" ? 1150 :
+        tuitionCommitment === "deposit_only" ? 50 :
+        parseFloat(otherAmount) || 575;
+      onComplete({ registrationId: data.registration.id, waitlisted: data.waitlisted, sessionName: session?.name ?? "", tuitionCommitmentAmount: commitmentAmount });
     } catch {
       setSubmitError("An unexpected error occurred");
     } finally {

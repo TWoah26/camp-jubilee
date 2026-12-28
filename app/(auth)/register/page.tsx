@@ -12,13 +12,6 @@ import StepWaivers from "@/components/registration/StepWaivers";
 import StepPayment from "@/components/registration/StepPayment";
 import CartCheckout from "@/components/registration/CartCheckout";
 
-interface CartItem {
-  registrationId: string;
-  camperName: string;
-  sessionName: string;
-  waitlisted: boolean;
-}
-
 const STEP_LABELS = ["Account", "Your Info", "Camper", "Session", "Waivers", "Review & Pay"];
 
 export default function RegisterPage() {
@@ -26,7 +19,7 @@ export default function RegisterPage() {
   const [user, setUser] = useState<{ id: string; email: string; name: string } | null>(null);
   const [parentProfileData, setParentProfileData] = useState<any>(null);
   const [selectedCamperProfile, setSelectedCamperProfile] = useState<{ id: string; first_name: string; last_name: string; gender: string } | null>(null);
-  const [registrationResult, setRegistrationResult] = useState<{ registrationId: string; waitlisted: boolean; sessionName: string } | null>(null);
+  const [registrationResult, setRegistrationResult] = useState<{ registrationId: string; waitlisted: boolean; sessionName: string; tuitionCommitmentAmount: number } | null>(null);
   const [addingNewCamper, setAddingNewCamper] = useState(false);
   const [cart, setCart] = useState<CartItem[]>([]);
 
@@ -50,7 +43,7 @@ export default function RegisterPage() {
       sessionName: registrationResult.sessionName,
       waitlisted: registrationResult.waitlisted,
     };
-    addToCart(item);
+    addToCart({ ...item, tuitionCommitmentAmount: registrationResult.tuitionCommitmentAmount });
     setCart(getCart());
     setStep(6);
   }
