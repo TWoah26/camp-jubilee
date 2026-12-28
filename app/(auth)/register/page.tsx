@@ -2,7 +2,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
-import { getCart, addToCart, clearCart } from "@/lib/registration-cart";
+import { getCart, addToCart, clearCart, type CartItem } from "@/lib/registration-cart";
 import StepAccount from "@/components/registration/StepAccount";
 import StepParentProfile from "@/components/registration/StepParentProfile";
 import StepCamperSelect from "@/components/registration/StepCamperSelect";
