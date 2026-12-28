@@ -21,6 +21,7 @@ export default async function AdminCheckInPage() {
   const { data: sessions } = await supabase
     .from("sessions")
     .select("id, name, tuition_amount")
+    .eq("archived", false)
     .order("start_date", { ascending: false });
 
   const sessionId = currentSessionId ?? sessions?.[0]?.id ?? null;

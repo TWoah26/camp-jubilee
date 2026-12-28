@@ -34,7 +34,7 @@ export default async function AdminCabinsPage() {
       .eq("session_id", selectedSessionId)
       .eq("is_staff", false)
       .order("last_name"),
-    supabase.from("sessions").select("id, name").order("start_date", { ascending: true }),
+    supabase.from("sessions").select("id, name").eq("archived", false).order("start_date", { ascending: true }),
   ]);
 
   const sessionName = sessions?.find((s: { id: string; name: string }) => s.id === selectedSessionId)?.name ?? "";

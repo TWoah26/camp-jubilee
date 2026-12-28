@@ -17,6 +17,9 @@ export default async function AdminMedicalPage() {
   // so a regular client returns empty results for any non-director user.
   const admin = await createAdminClient();
 
+  const { data: activeSessions } = await admin.from("sessions").select("id").eq("archived", false);
+  const activeSessionIds = (activeSessions ?? []).map((s: any) => s.id);
+
   const [{ data: campers }, { data: sessions }, { data: parentLinks }] = await Promise.all([
     admin
       .from("campers")
@@ -39,10 +42,12 @@ export default async function AdminMedicalPage() {
           )
         )
       `)
+      .in("session_id", activeSessionIds.length > 0 ? activeSessionIds : ["none"])
       .order("last_name"),
     admin
       .from("sessions")
       .select("id, name")
+      .eq("archived", false)
       .order("start_date", { ascending: true }),
     admin
       .from("parent_camper_links")

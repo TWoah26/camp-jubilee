@@ -21,6 +21,9 @@ export default async function AdminCampersPage({
   const { search: initialSearch } = await searchParams;
   const selectedSessionId = await getAdminSessionId();
 
+  const { data: activeSessions } = await supabase.from("sessions").select("id").eq("archived", false);
+  const activeSessionIds = (activeSessions ?? []).map((s: any) => s.id);
+
   // Campers: session-filtered (bypass filter when searching across all sessions)
   const camperQuery = supabase
     .from("campers")
@@ -30,18 +33,20 @@ export default async function AdminCampersPage({
 
   const { data: campers } = await (selectedSessionId && !initialSearch
     ? camperQuery.eq("session_id", selectedSessionId)
-    : camperQuery);
+    : camperQuery.in("session_id", activeSessionIds.length > 0 ? activeSessionIds : ["none"]));
 
-  // Staff: always all sessions, no session filter
+  // Staff: filter to non-archived sessions
   const { data: staff } = await supabase
     .from("campers")
     .select("*, session:sessions(name)")
     .eq("is_staff", true)
+    .in("session_id", activeSessionIds.length > 0 ? activeSessionIds : ["none"])
     .order("last_name");
 
   const { data: sessions } = await supabase
     .from("sessions")
     .select("id, name")
+    .eq("archived", false)
     .order("start_date", { ascending: true });
 
   const { data: activeSession } = await supabase

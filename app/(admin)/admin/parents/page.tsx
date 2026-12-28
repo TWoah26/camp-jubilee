@@ -15,7 +15,7 @@ export default async function AdminParentsPage() {
   if (!profile || !["director","administrator"].includes(profile.role)) redirect("/dashboard");
 
   const selectedSessionId = await getAdminSessionId();
-  const { data: sessions } = await supabase.from("sessions").select("id, name").order("start_date", { ascending: true });
+  const { data: sessions } = await supabase.from("sessions").select("id, name").eq("archived", false).order("start_date", { ascending: true });
 
   // All campers (filtered by session if selected)
   let camperQuery = supabase
@@ -48,7 +48,7 @@ export default async function AdminParentsPage() {
   // New-system families: parents who registered via the registration flow
   const { data: newSystemLinks } = await supabase
     .from("parent_camper_profile_links")
-    .select("parent_id, camper_profile:camper_profiles(first_name, last_name, registrations(status, session:sessions(name)))")
+    .select("parent_id, camper_profile:camper_profiles(first_name, last_name, registrations(status, session:sessions(name, archived)))")
     .order("created_at", { ascending: false });
 
   // Group by parent_id and fetch their user record
@@ -91,7 +91,7 @@ export default async function AdminParentsPage() {
                     </p>
                     <div className="flex flex-wrap gap-1 mt-1">
                       {f.campers.map((c: any, i: number) => {
-                        const reg = c.registrations?.[0];
+                        const reg = (c.registrations ?? []).find((r: any) => !r.session?.archived);
                         return (
                           <span key={i} className="text-xs bg-jubilee-gold/20 text-jubilee-brown px-2 py-0.5 rounded-full">
                             {c.first_name} {c.last_name}

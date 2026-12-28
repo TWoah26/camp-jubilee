@@ -54,6 +54,11 @@ export default async function RegistrationsPage({
     .order("start_date", { ascending: false });
 
   const admin = await createAdminClient();
+
+  // Get non-archived session IDs for filtering when no specific session is selected
+  const { data: activeSessions } = await admin.from("sessions").select("id").eq("archived", false);
+  const activeSessionIds = (activeSessions ?? []).map((s: any) => s.id);
+
   let query = admin
     .from("registrations")
     .select(`
@@ -65,7 +70,11 @@ export default async function RegistrationsPage({
     `)
     .order("created_at", { ascending: false });
 
-  if (filterSessionId) query = query.eq("session_id", filterSessionId) as any;
+  if (filterSessionId) {
+    query = query.eq("session_id", filterSessionId) as any;
+  } else {
+    query = query.in("session_id", activeSessionIds.length > 0 ? activeSessionIds : ["none"]) as any;
+  }
 
   const { data: registrations } = await query;
 
