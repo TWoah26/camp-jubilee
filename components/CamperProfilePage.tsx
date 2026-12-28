@@ -33,7 +33,7 @@ export default function CamperProfilePage({ camper, parentId, parentName }: Prop
   const [saveError, setSaveError] = useState("");
 
   const [regStep, setRegStep] = useState<RegistrationStep>("idle");
-  const [regResult, setRegResult] = useState<{ registrationId: string; waitlisted: boolean; sessionName: string } | null>(null);
+  const [regResult, setRegResult] = useState<{ registrationId: string; waitlisted: boolean; sessionName: string; tuitionCommitmentAmount: number } | null>(null);
   const [resumingPayment, setResumingPayment] = useState<string | null>(null);
 
   async function handleResumePayment(reg: any) {
@@ -66,6 +66,7 @@ export default function CamperProfilePage({ camper, parentId, parentName }: Prop
       camperName: `${camper.first_name} ${camper.last_name}`,
       sessionName: regResult.sessionName,
       waitlisted: regResult.waitlisted,
+      tuitionCommitmentAmount: regResult.tuitionCommitmentAmount,
     });
     setRegStep("cart");
   }
