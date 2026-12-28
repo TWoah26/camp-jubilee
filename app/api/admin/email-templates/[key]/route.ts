@@ -16,12 +16,13 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ key: s
   if (!subject || !body) return NextResponse.json({ error: "Subject and body are required" }, { status: 400 });
 
   const admin = await createAdminClient();
-  const { error } = await admin
+  const { error, count } = await admin
     .from("email_templates")
-    .update({ subject, body })
+    .update({ subject, body, updated_at: new Date().toISOString() })
     .eq("key", key);
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (count === 0) return NextResponse.json({ error: "Template not found" }, { status: 404 });
 
   return NextResponse.json({ success: true });
 }
