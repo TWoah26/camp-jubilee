@@ -133,7 +133,10 @@ export default function StepCamperProfile({ parentId, camperProfileId, onComplet
         <div className="flex gap-4">
           {[true, false].map(v => (
             <label key={String(v)} className="flex items-center gap-2 cursor-pointer">
-              <input type="radio" name="has_meds" checked={hasMedications === v} onChange={() => setHasMedications(v)} className="accent-jubilee-navy" />
+              <input type="radio" name="has_meds" checked={hasMedications === v} onChange={() => {
+                setHasMedications(v);
+                if (v && medications.length === 0) setMedications([emptyMed()]);
+              }} className="accent-jubilee-navy" />
               <span className="text-sm">{v ? "Yes" : "No"}</span>
             </label>
           ))}
