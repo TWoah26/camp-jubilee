@@ -33,6 +33,8 @@ export default async function AdminMedicalPage() {
         ),
         registration:registrations!registration_id(
           camper_profile:camper_profiles!camper_profile_id(
+            has_allergies, allergy_details,
+            has_food_needs, food_needs_details,
             medications(id, name, dosage, frequency, notes)
           )
         )
@@ -56,19 +58,24 @@ export default async function AdminMedicalPage() {
   }
 
   // Normalize: Supabase returns medical_info as array when joined (take first element)
-  const normalized = (campers ?? []).map((c: any) => ({
-    ...c,
-    medical_info: Array.isArray(c.medical_info) ? c.medical_info[0] ?? null : c.medical_info,
-    medications: ((c.registration?.camper_profile?.medications) ?? []).map((m: any) => ({
-      id: m.id,
-      name: m.name,
-      dose: m.dosage ?? "",
-      frequency: m.frequency ?? "",
-      instructions: m.notes ?? "",
-      time_of_day: [],
-    })),
-    parents: parentsByCamper[c.id] ?? [],
-  }));
+  const normalized = (campers ?? []).map((c: any) => {
+    const cp = c.registration?.camper_profile ?? null;
+    return {
+      ...c,
+      medical_info: Array.isArray(c.medical_info) ? c.medical_info[0] ?? null : c.medical_info,
+      medications: (cp?.medications ?? []).map((m: any) => ({
+        id: m.id,
+        name: m.name,
+        dose: m.dosage ?? "",
+        frequency: m.frequency ?? "",
+        instructions: m.notes ?? "",
+        time_of_day: [],
+      })),
+      profile_allergies: cp?.has_allergies ? (cp.allergy_details || "Yes (no details provided)") : null,
+      profile_food_needs: cp?.has_food_needs ? (cp.food_needs_details || "Yes (no details provided)") : null,
+      parents: parentsByCamper[c.id] ?? [],
+    };
+  });
 
   return (
     <AppShell role={profile.role} userName={profile.name}>

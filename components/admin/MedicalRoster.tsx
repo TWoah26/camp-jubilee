@@ -44,6 +44,8 @@ type Camper = {
   medical_info?: MedInfo | null;
   medications?: Medication[];
   parents?: Parent[];
+  profile_allergies?: string | null;
+  profile_food_needs?: string | null;
 };
 
 interface Props {
@@ -52,6 +54,7 @@ interface Props {
 }
 
 function hasAlerts(c: Camper) {
+  if (c.profile_allergies || c.profile_food_needs) return true;
   const m = c.medical_info;
   if (!m) return false;
   return !!(m.food_allergies || m.medication_allergies || m.environmental_allergies || m.conditions);
@@ -71,6 +74,7 @@ function CamperCard({ camper, timeFilter }: { camper: Camper; timeFilter: string
     ? allMeds
     : allMeds.filter(med => (med.time_of_day ?? []).includes(timeFilter));
   const alerts = hasAlerts(camper);
+  const hasProfileData = !!(camper.profile_allergies || camper.profile_food_needs || allMeds.length > 0);
   const hasInfo = !!m;
 
   return (
@@ -102,7 +106,7 @@ function CamperCard({ camper, timeFilter }: { camper: Camper; timeFilter: string
               {m?.insurance_provider && (
                 <Pill label="🛡️ Insurance on file" color="bg-green-100 text-green-700" />
               )}
-              {!hasInfo && (
+              {!hasInfo && !hasProfileData && (
                 <Pill label="No info submitted" color="bg-gray-100 text-gray-400" />
               )}
             </div>
@@ -158,14 +162,21 @@ function CamperCard({ camper, timeFilter }: { camper: Camper; timeFilter: string
 
           {/* Allergies */}
           <div>
-            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">⚠️ Allergies</p>
-            {!hasInfo || !(m?.food_allergies || m?.medication_allergies || m?.environmental_allergies) ? (
-              <p className="text-xs text-gray-400 italic">{hasInfo ? "None reported" : "No form submitted yet"}</p>
+            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">⚠️ Allergies & Food Needs</p>
+            {!hasInfo && !hasProfileData ? (
+              <p className="text-xs text-gray-400 italic">No form submitted yet</p>
             ) : (
               <div className="space-y-1.5 text-sm">
-                {m?.food_allergies && <div className="bg-red-50 border border-red-100 rounded-lg px-3 py-2"><span className="text-red-600 font-medium">Food: </span>{m.food_allergies}</div>}
-                {m?.medication_allergies && <div className="bg-orange-50 border border-orange-100 rounded-lg px-3 py-2"><span className="text-orange-600 font-medium">Medication: </span>{m.medication_allergies}</div>}
-                {m?.environmental_allergies && <div className="bg-yellow-50 border border-yellow-100 rounded-lg px-3 py-2"><span className="text-yellow-700 font-medium">Environmental: </span>{m.environmental_allergies}</div>}
+                {/* From registration (camper profile) */}
+                {camper.profile_allergies && <div className="bg-red-50 border border-red-100 rounded-lg px-3 py-2"><span className="text-red-600 font-medium">Allergies: </span>{camper.profile_allergies}</div>}
+                {camper.profile_food_needs && <div className="bg-orange-50 border border-orange-100 rounded-lg px-3 py-2"><span className="text-orange-600 font-medium">Food needs: </span>{camper.profile_food_needs}</div>}
+                {/* From medical form */}
+                {m?.food_allergies && <div className="bg-red-50 border border-red-100 rounded-lg px-3 py-2"><span className="text-red-600 font-medium">Food (form): </span>{m.food_allergies}</div>}
+                {m?.medication_allergies && <div className="bg-orange-50 border border-orange-100 rounded-lg px-3 py-2"><span className="text-orange-600 font-medium">Medication (form): </span>{m.medication_allergies}</div>}
+                {m?.environmental_allergies && <div className="bg-yellow-50 border border-yellow-100 rounded-lg px-3 py-2"><span className="text-yellow-700 font-medium">Environmental (form): </span>{m.environmental_allergies}</div>}
+                {!camper.profile_allergies && !camper.profile_food_needs && !m?.food_allergies && !m?.medication_allergies && !m?.environmental_allergies && (
+                  <p className="text-xs text-gray-400 italic">None reported</p>
+                )}
               </div>
             )}
           </div>
@@ -184,7 +195,7 @@ function CamperCard({ camper, timeFilter }: { camper: Camper; timeFilter: string
               💊 Medications{timeFilter !== "all" ? ` — ${TIME_OPTIONS.find(t => t.value === timeFilter)?.label}` : ""}
             </p>
             {meds.length === 0 ? (
-              <p className="text-xs text-gray-400 italic">{hasInfo ? "No medications on file" : "No form submitted yet"}</p>
+              <p className="text-xs text-gray-400 italic">{(hasInfo || hasProfileData) ? "No medications on file" : "No form submitted yet"}</p>
             ) : (
               <div className="space-y-2">
                 {meds.map(med => (
