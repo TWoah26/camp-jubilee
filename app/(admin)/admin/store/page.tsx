@@ -64,11 +64,6 @@ export default async function AdminStorePage() {
       : Promise.resolve({ data: [] }),
   ]);
 
-  const campers = [
-    ...(sessionCampers ?? []),
-    ...(staffCampers ?? []),
-  ];
-
   return (
     <AppShell role={profile.role} userName={profile.name}>
       <div className="space-y-6 h-full">
@@ -76,7 +71,7 @@ export default async function AdminStorePage() {
           <h1 className="text-2xl font-bold text-jubilee-green-dark">Camp Store</h1>
           <p className="text-gray-500 text-sm mt-1">{session.name} — select a camper to process a purchase</p>
         </div>
-        <StoreTerminal campers={campers ?? []} role={profile.role} initialQuickAmounts={quickAmounts} squareAppId={process.env.NEXT_PUBLIC_SQUARE_APPLICATION_ID ?? ""} />
+        <StoreTerminal campers={sessionCampers ?? []} staff={staffCampers ?? []} role={profile.role} initialQuickAmounts={quickAmounts} squareAppId={process.env.NEXT_PUBLIC_SQUARE_APPLICATION_ID ?? ""} />
       </div>
     </AppShell>
   );

@@ -7,13 +7,16 @@ type Camper = { id: string; first_name: string; last_name: string; cabin: string
 
 interface Props {
   campers: Camper[];
+  staff: Camper[];
   role: string;
   initialQuickAmounts: number[];
   squareAppId: string;
 }
 
-export default function StoreTerminal({ campers: initial, role, initialQuickAmounts, squareAppId }: Props) {
-  const [campers, setCampers] = useState(initial);
+export default function StoreTerminal({ campers: initialCampers, staff: initialStaff, role, initialQuickAmounts, squareAppId }: Props) {
+  const [campers, setCampers] = useState(initialCampers);
+  const [staff, setStaff] = useState(initialStaff);
+  const [activeTab, setActiveTab] = useState<"campers" | "staff">("campers");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<Camper | null>(null);
   const [amount, setAmount] = useState("");
@@ -57,7 +60,8 @@ export default function StoreTerminal({ campers: initial, role, initialQuickAmou
       .catch(() => {});
   }, []);
 
-  const filtered = campers
+  const activeList = activeTab === "campers" ? campers : staff;
+  const filtered = activeList
     .filter(c => `${c.first_name} ${c.last_name}`.toLowerCase().includes(search.toLowerCase()))
     .sort((a, b) => `${a.last_name} ${a.first_name}`.localeCompare(`${b.last_name} ${b.first_name}`));
 
@@ -96,7 +100,11 @@ export default function StoreTerminal({ campers: initial, role, initialQuickAmou
 
     if (!res.ok) { setError(data.error ?? "Something went wrong."); return; }
 
-    setCampers(prev => prev.map(c => c.id === selected.id ? { ...c, store_balance: data.new_balance } : c));
+    const updateBalance = (id: string, newBalance: number) => {
+      setCampers(prev => prev.map(c => c.id === id ? { ...c, store_balance: newBalance } : c));
+      setStaff(prev => prev.map(c => c.id === id ? { ...c, store_balance: newBalance } : c));
+    };
+    updateBalance(selected.id, data.new_balance);
     setSelected({ ...selected, store_balance: data.new_balance });
     setLastReceipt({ name: `${selected.first_name} ${selected.last_name}`, amount: amt, balance: data.new_balance, note, txId: data.transaction_id });
     setAmount("");
@@ -116,6 +124,7 @@ export default function StoreTerminal({ campers: initial, role, initialQuickAmou
     setUndoing(null);
     if (!res.ok) { alert(data.error ?? "Could not undo transaction."); return; }
     setCampers(prev => prev.map(c => c.id === selected.id ? { ...c, store_balance: data.new_balance } : c));
+    setStaff(prev => prev.map(c => c.id === selected.id ? { ...c, store_balance: data.new_balance } : c));
     setSelected({ ...selected, store_balance: data.new_balance });
     if (lastReceipt?.txId === txId) setLastReceipt(null);
     loadRecentTx(selected.id);
@@ -174,9 +183,24 @@ export default function StoreTerminal({ campers: initial, role, initialQuickAmou
     <div className="flex gap-6 h-full">
       {/* Left: camper list */}
       <div className={`flex-1 space-y-3 ${selected ? "hidden lg:block" : ""}`}>
+        {/* Campers / Staff tabs */}
+        <div className="flex gap-1 bg-gray-100 rounded-xl p-1">
+          <button
+            onClick={() => { setActiveTab("campers"); setSelected(null); setSearch(""); }}
+            className={`flex-1 py-2 text-sm font-medium rounded-lg transition-colors ${activeTab === "campers" ? "bg-white text-jubilee-navy shadow-sm" : "text-gray-500 hover:text-gray-700"}`}
+          >
+            Campers {campers.length > 0 && <span className="text-xs text-gray-400 ml-1">({campers.length})</span>}
+          </button>
+          <button
+            onClick={() => { setActiveTab("staff"); setSelected(null); setSearch(""); }}
+            className={`flex-1 py-2 text-sm font-medium rounded-lg transition-colors ${activeTab === "staff" ? "bg-white text-jubilee-navy shadow-sm" : "text-gray-500 hover:text-gray-700"}`}
+          >
+            Staff {staff.length > 0 && <span className="text-xs text-gray-400 ml-1">({staff.length})</span>}
+          </button>
+        </div>
         <input
           type="text"
-          placeholder="Search camper…"
+          placeholder={`Search ${activeTab}…`}
           value={search}
           onChange={e => setSearch(e.target.value)}
           className="w-full border border-gray-300 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-jubilee-gold"
