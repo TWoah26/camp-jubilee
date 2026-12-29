@@ -128,34 +128,42 @@ export default async function DashboardPage() {
 
         {/* Campers registered via the new registration system */}
         {profileLinks && profileLinks.length > 0 && (
-          <div className="grid gap-4 sm:grid-cols-2">
-            {profileLinks.map((pl: any) => {
-              const cp = pl.camper_profile;
-              const activeReg = (cp.registrations ?? []).find((r: any) => ["confirmed", "pending_payment", "waitlisted"].includes(r.status));
-              return (
-                <Link
-                  key={pl.id}
-                  href={`/camper-profile/${cp.id}`}
-                  className="bg-white rounded-2xl shadow p-5 hover:shadow-md transition-shadow block"
-                >
-                  <div className="flex items-center gap-4">
-                    <div className="w-14 h-14 rounded-full bg-jubilee-green-light flex items-center justify-center text-2xl text-white font-bold">
-                      {cp.first_name[0]}{cp.last_name[0]}
+          <div className="space-y-3">
+            <div className="grid gap-4 sm:grid-cols-2">
+              {profileLinks.map((pl: any) => {
+                const cp = pl.camper_profile;
+                const activeReg = (cp.registrations ?? []).find((r: any) => ["confirmed", "pending_payment", "waitlisted"].includes(r.status));
+                return (
+                  <Link
+                    key={pl.id}
+                    href={`/camper-profile/${cp.id}`}
+                    className="bg-white rounded-2xl shadow p-5 hover:shadow-md transition-shadow block"
+                  >
+                    <div className="flex items-center gap-4">
+                      <div className="w-14 h-14 rounded-full bg-jubilee-green-light flex items-center justify-center text-2xl text-white font-bold">
+                        {cp.first_name[0]}{cp.last_name[0]}
+                      </div>
+                      <div className="flex-1">
+                        <h3 className="font-semibold text-jubilee-navy">{cp.first_name} {cp.last_name}</h3>
+                        {activeReg?.session?.name && (
+                          <p className="text-xs text-jubilee-gold font-medium">{activeReg.session.name}</p>
+                        )}
+                        <p className="text-sm text-gray-500">
+                          {activeReg ? (activeReg.status === "confirmed" ? "✓ Registered" : activeReg.status === "waitlisted" ? "⏳ On waitlist" : "⏳ Pending payment") : "Tap to register →"}
+                        </p>
+                      </div>
+                      <span className="text-gray-400">→</span>
                     </div>
-                    <div className="flex-1">
-                      <h3 className="font-semibold text-jubilee-navy">{cp.first_name} {cp.last_name}</h3>
-                      {activeReg?.session?.name && (
-                        <p className="text-xs text-jubilee-gold font-medium">{activeReg.session.name}</p>
-                      )}
-                      <p className="text-sm text-gray-500">
-                        {activeReg ? (activeReg.status === "confirmed" ? "✓ Registered" : activeReg.status === "waitlisted" ? "⏳ On waitlist" : "⏳ Pending payment") : "Tap to register →"}
-                      </p>
-                    </div>
-                    <span className="text-gray-400">→</span>
-                  </div>
-                </Link>
-              );
-            })}
+                  </Link>
+                );
+              })}
+            </div>
+            <Link
+              href="/register"
+              className="flex items-center justify-center gap-2 w-full bg-white border-2 border-dashed border-gray-200 rounded-2xl p-4 text-jubilee-navy font-medium hover:border-jubilee-gold hover:text-jubilee-gold transition-colors text-sm"
+            >
+              + Add a Camper
+            </Link>
           </div>
         )}
 
