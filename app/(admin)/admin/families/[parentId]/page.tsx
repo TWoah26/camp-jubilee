@@ -216,9 +216,9 @@ export default async function FamilyDetailPage({ params }: { params: Promise<{ p
                                 <CancelRegistrationButton
                                   registrationId={reg.id}
                                   camperName={`${cp.first_name} ${cp.last_name}`}
-                                  sessionName={reg.session?.name ?? "this session"}
+                                  sessionName={reg.session?.name || "this session"}
                                   depositPaid={!!reg.deposit_paid}
-                                  hasSquareOrder={!!reg.square_order_id}
+                                  hasSquareOrder={true}
                                 />
                               )}
                             </div>

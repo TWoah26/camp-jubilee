@@ -39,18 +39,50 @@ export async function POST(req: Request) {
 
   if (fetchErr || !reg) return NextResponse.json({ error: "Registration not found" }, { status: 404 });
 
+  // Fall back to tuition_payments if the registration has no square_order_id
+  // (older registrations stored the payment ID there instead)
+  let squareOrderId = reg.square_order_id;
+  let squarePaymentId: string | null = null;
+  if (!squareOrderId && reg.deposit_paid) {
+    const { data: linkedCamper } = await admin
+      .from("campers").select("id").eq("registration_id", registration_id).maybeSingle();
+    if (linkedCamper) {
+      const { data: tp } = await admin
+        .from("tuition_payments")
+        .select("square_payment_id")
+        .eq("camper_id", linkedCamper.id)
+        .not("square_payment_id", "is", null)
+        .order("paid_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      squarePaymentId = tp?.square_payment_id ?? null;
+      if (squarePaymentId) squareOrderId = squarePaymentId; // treat payment ID like order ID
+    }
+  }
+
   let refundResult: { success: boolean; message: string; amount?: number } | null = null;
 
-  if (issue_refund && reg.deposit_paid && !reg.square_order_id) {
+  if (issue_refund && reg.deposit_paid && !squareOrderId) {
     refundResult = { success: false, message: "No Square order ID on file — please issue the refund manually from your Square dashboard" };
-  } else if (issue_refund && reg.deposit_paid && reg.square_order_id) {
+  } else if (issue_refund && reg.deposit_paid && squareOrderId) {
     try {
-      // Get payment ID and amount paid from the Square order
-      const orderRes = await squareClient.orders.get({ orderId: reg.square_order_id });
-      const tenders = (orderRes as any)?.order?.tenders ?? [];
-      const tender = tenders[0];
-      const paymentId = tender?.id;
-      const paidAmountCents = Number(tender?.amountMoney?.amount ?? 0);
+      let paymentId: string | null = null;
+      let paidAmountCents = 0;
+
+      if (squarePaymentId) {
+        // We have a direct payment ID — look it up
+        const paymentRes = await squareClient.payments.get({ paymentId: squarePaymentId });
+        const payment = (paymentRes as any)?.payment;
+        paymentId = payment?.id ?? null;
+        paidAmountCents = Number(payment?.amountMoney?.amount ?? 0);
+      } else {
+        // We have an order ID — get payment from tenders
+        const orderRes = await squareClient.orders.get({ orderId: squareOrderId });
+        const tenders = (orderRes as any)?.order?.tenders ?? [];
+        const tender = tenders[0];
+        paymentId = tender?.id ?? null;
+        paidAmountCents = Number(tender?.amountMoney?.amount ?? 0);
+      }
 
       if (!paymentId || !paidAmountCents) {
         refundResult = { success: false, message: "Could not find payment details in Square" };
