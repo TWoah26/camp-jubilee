@@ -23,6 +23,8 @@ export interface Session {
   session_closed: boolean;
   waitlist_only: boolean;
   archived: boolean;
+  boys_capacity: number | null;
+  girls_capacity: number | null;
   created_at: string;
 }
 

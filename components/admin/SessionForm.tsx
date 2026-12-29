@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { Session } from "@/types";
 import { formatCurrency } from "@/lib/utils";
 
-interface SessionStat { revenue: number; camperCount: number }
+interface SessionStat { revenue: number; camperCount: number; boys: number; girls: number }
 interface Props {
   sessions: Session[];
   archivedSessions?: Session[];
@@ -15,8 +15,10 @@ export default function SessionForm({ sessions, archivedSessions = [], sessionSt
   const [loading, setLoading] = useState<string | null>(null);
   const [showNew, setShowNew] = useState(false);
   const [showArchives, setShowArchives] = useState(false);
-  const [form, setForm] = useState({ name: "", start_date: "", end_date: "", deposit_amount: "", tuition_amount: "", deposit_due_date: "", tuition_due_date: "" });
+  const [form, setForm] = useState({ name: "", start_date: "", end_date: "", deposit_amount: "", tuition_amount: "", deposit_due_date: "", tuition_due_date: "", boys_capacity: "", girls_capacity: "" });
   const [depositDueWithReg, setDepositDueWithReg] = useState(true);
+  const [editingCapacity, setEditingCapacity] = useState<string | null>(null);
+  const [capacityForm, setCapacityForm] = useState<{ boys: string; girls: string }>({ boys: "", girls: "" });
 
   const handleToggle = async (sessionId: string, field: "is_active" | "show_cabin_info" | "waitlist_only", current: boolean) => {
     setLoading(`${sessionId}-${field}`);
@@ -56,6 +58,22 @@ export default function SessionForm({ sessions, archivedSessions = [], sessionSt
     window.location.reload();
   };
 
+  const handleSaveCapacity = async (sessionId: string) => {
+    setLoading(`${sessionId}-capacity`);
+    await fetch("/api/admin/session/update", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        session_id: sessionId,
+        boys_capacity: capacityForm.boys ? parseInt(capacityForm.boys) : null,
+        girls_capacity: capacityForm.girls ? parseInt(capacityForm.girls) : null,
+      }),
+    });
+    setLoading(null);
+    setEditingCapacity(null);
+    window.location.reload();
+  };
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading("create");
@@ -67,6 +85,8 @@ export default function SessionForm({ sessions, archivedSessions = [], sessionSt
         deposit_amount: parseFloat(form.deposit_amount) || 0,
         tuition_amount: parseFloat(form.tuition_amount) || 0,
         deposit_due_date: depositDueWithReg ? null : form.deposit_due_date || null,
+        boys_capacity: form.boys_capacity ? parseInt(form.boys_capacity) : null,
+        girls_capacity: form.girls_capacity ? parseInt(form.girls_capacity) : null,
       }),
     });
     setLoading(null);
@@ -91,18 +111,52 @@ export default function SessionForm({ sessions, archivedSessions = [], sessionSt
           </div>
 
           {/* Enrollment stats */}
-          {sessionStats[s.id] && (
-            <div className="flex gap-4 mb-4 text-sm">
-              <div className="bg-jubilee-green/10 rounded-lg px-3 py-2">
-                <p className="text-xs text-gray-500">Enrolled</p>
-                <p className="font-semibold text-jubilee-green">{sessionStats[s.id].camperCount} camper{sessionStats[s.id].camperCount !== 1 ? "s" : ""}</p>
+          <div className="mb-4">
+            <div className="flex gap-3 text-sm flex-wrap">
+              <div className="bg-blue-50 rounded-lg px-3 py-2 min-w-[90px]">
+                <p className="text-xs text-gray-500">Boys</p>
+                <p className="font-semibold text-blue-700">
+                  {sessionStats[s.id]?.boys ?? 0}
+                  {s.boys_capacity != null && <span className="text-gray-400 font-normal"> / {s.boys_capacity}</span>}
+                </p>
               </div>
-              <div className="bg-jubilee-navy/10 rounded-lg px-3 py-2">
-                <p className="text-xs text-gray-500">Fees Collected</p>
-                <p className="font-semibold text-jubilee-navy">{formatCurrency(sessionStats[s.id].revenue)}</p>
+              <div className="bg-pink-50 rounded-lg px-3 py-2 min-w-[90px]">
+                <p className="text-xs text-gray-500">Girls</p>
+                <p className="font-semibold text-pink-700">
+                  {sessionStats[s.id]?.girls ?? 0}
+                  {s.girls_capacity != null && <span className="text-gray-400 font-normal"> / {s.girls_capacity}</span>}
+                </p>
               </div>
+              {sessionStats[s.id] && (
+                <div className="bg-jubilee-navy/10 rounded-lg px-3 py-2 min-w-[110px]">
+                  <p className="text-xs text-gray-500">Fees Collected</p>
+                  <p className="font-semibold text-jubilee-navy">{formatCurrency(sessionStats[s.id].revenue)}</p>
+                </div>
+              )}
+              <button
+                onClick={() => { setEditingCapacity(s.id); setCapacityForm({ boys: s.boys_capacity?.toString() ?? "", girls: s.girls_capacity?.toString() ?? "" }); }}
+                className="text-xs text-jubilee-navy underline self-center"
+              >
+                {s.boys_capacity == null && s.girls_capacity == null ? "Set capacity limits" : "Edit limits"}
+              </button>
             </div>
-          )}
+            {editingCapacity === s.id && (
+              <div className="mt-3 flex gap-3 items-end">
+                <div>
+                  <label className="block text-xs text-gray-500 mb-1">Boys capacity</label>
+                  <input type="number" min="0" className="border border-gray-300 rounded-lg px-3 py-2 text-sm w-28 focus:outline-none focus:ring-2 focus:ring-jubilee-gold" value={capacityForm.boys} onChange={e => setCapacityForm(f => ({ ...f, boys: e.target.value }))} placeholder="No limit" />
+                </div>
+                <div>
+                  <label className="block text-xs text-gray-500 mb-1">Girls capacity</label>
+                  <input type="number" min="0" className="border border-gray-300 rounded-lg px-3 py-2 text-sm w-28 focus:outline-none focus:ring-2 focus:ring-jubilee-gold" value={capacityForm.girls} onChange={e => setCapacityForm(f => ({ ...f, girls: e.target.value }))} placeholder="No limit" />
+                </div>
+                <button onClick={() => handleSaveCapacity(s.id)} disabled={loading === `${s.id}-capacity`} className="px-4 py-2 bg-jubilee-navy text-white text-sm rounded-lg font-medium hover:bg-jubilee-gold disabled:opacity-50">
+                  {loading === `${s.id}-capacity` ? "Saving…" : "Save"}
+                </button>
+                <button onClick={() => setEditingCapacity(null)} className="px-3 py-2 text-sm text-gray-500 hover:text-gray-700">Cancel</button>
+              </div>
+            )}
+          </div>
 
           <div className="grid grid-cols-2 gap-3 mb-4 text-sm">
             <div className="bg-gray-50 rounded-lg p-3">
@@ -306,6 +360,17 @@ export default function SessionForm({ sessions, archivedSessions = [], sessionSt
               />
             </div>
           ))}
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Boys Capacity</label>
+              <input type="number" min="0" placeholder="No limit" value={form.boys_capacity} onChange={e => setForm(f => ({ ...f, boys_capacity: e.target.value }))} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-jubilee-gold" />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Girls Capacity</label>
+              <input type="number" min="0" placeholder="No limit" value={form.girls_capacity} onChange={e => setForm(f => ({ ...f, girls_capacity: e.target.value }))} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-jubilee-gold" />
+            </div>
+          </div>
 
           <button
             type="submit"

@@ -23,11 +23,12 @@ export default async function AdminSessionPage() {
   const sessions = [...upcoming, ...past];
 
   // Per-session enrollment and revenue from tuition_payments
-  const { data: payments } = await supabase
-    .from("tuition_payments")
-    .select("session_id, camper_id, amount");
+  const [{ data: payments }, { data: camperGenders }] = await Promise.all([
+    supabase.from("tuition_payments").select("session_id, camper_id, amount"),
+    supabase.from("campers").select("id, session_id, gender").eq("is_staff", false),
+  ]);
 
-  // Build stats map: session_id -> { revenue, camperCount }
+  // Build stats map: session_id -> { revenue, camperCount, boys, girls }
   const statsMap: Record<string, { revenue: number; camperIds: Set<string> }> = {};
   for (const p of payments ?? []) {
     const key = p.session_id;
@@ -37,10 +38,24 @@ export default async function AdminSessionPage() {
     statsMap[key].camperIds.add(p.camper_id);
   }
 
+  // Gender counts per session from campers table
+  const genderMap: Record<string, { boys: number; girls: number }> = {};
+  for (const c of camperGenders ?? []) {
+    if (!c.session_id) continue;
+    if (!genderMap[c.session_id]) genderMap[c.session_id] = { boys: 0, girls: 0 };
+    if (c.gender === "male") genderMap[c.session_id].boys++;
+    else if (c.gender === "female") genderMap[c.session_id].girls++;
+  }
+
   // Serialize for client (Sets aren't JSON-serializable)
-  const sessionStats: Record<string, { revenue: number; camperCount: number }> = {};
+  const sessionStats: Record<string, { revenue: number; camperCount: number; boys: number; girls: number }> = {};
   for (const [key, val] of Object.entries(statsMap)) {
-    sessionStats[key] = { revenue: val.revenue, camperCount: val.camperIds.size };
+    sessionStats[key] = {
+      revenue: val.revenue,
+      camperCount: val.camperIds.size,
+      boys: genderMap[key]?.boys ?? 0,
+      girls: genderMap[key]?.girls ?? 0,
+    };
   }
 
   return (
