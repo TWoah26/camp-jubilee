@@ -108,12 +108,26 @@ export default function StepSessionDetails({ camperProfile, onComplete, onBack }
         )}
       </div>
 
-      {selectedSessionId && sessions.find(s => s.id === selectedSessionId)?.waitlist_only && (
-        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
-          <p className="font-semibold text-amber-800 text-sm mb-1">This session is full</p>
-          <p className="text-sm text-amber-700">You can still complete registration and your camper will be added to the waitlist. We'll contact you right away if a spot opens up. No payment is required now.</p>
-        </div>
-      )}
+      {selectedSessionId && (() => {
+        const session = sessions.find(s => s.id === selectedSessionId);
+        if (!session) return null;
+        const isGirl = camperProfile.gender === "female";
+        const boysFull = session.boys_capacity !== null && session.boys_capacity !== undefined && session.boys_enrolled >= session.boys_capacity;
+        const girlsFull = session.girls_capacity !== null && session.girls_capacity !== undefined && session.girls_enrolled >= session.girls_capacity;
+        const myGenderFull = isGirl ? girlsFull : boysFull;
+        const isWaitlist = session.waitlist_only || myGenderFull;
+        if (!isWaitlist) return null;
+        let detail = "You can still complete registration and your camper will be added to the waitlist. We'll contact you right away if a spot opens up. No payment is required now.";
+        if (!session.waitlist_only && myGenderFull) {
+          detail = `The ${isGirl ? "girls'" : "boys'"} spots are currently full. You can still register and ${camperProfile.first_name} will be added to the ${isGirl ? "girls'" : "boys'"} waitlist. We'll contact you right away if a spot opens up. No payment is required now.`;
+        }
+        return (
+          <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
+            <p className="font-semibold text-amber-800 text-sm mb-1">This session is full</p>
+            <p className="text-sm text-amber-700">{detail}</p>
+          </div>
+        );
+      })()}
 
       {selectedSessionId && (
         <>
