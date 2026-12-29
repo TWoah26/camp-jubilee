@@ -1,76 +1,121 @@
 "use client";
-
 import { useState } from "react";
 
-interface Props {
+type Props = {
   registrationId: string;
   camperName: string;
+  sessionName?: string;
   depositPaid: boolean;
-  status: string;
-  sessionStartDate: string | null;
-  amountPaidCents: number;
-}
+  hasSquareOrder?: boolean;
+  // legacy props from registrations page (unused — backend calculates refund)
+  status?: string;
+  sessionStartDate?: string | null;
+  amountPaidCents?: number;
+};
 
-function refundInfo(sessionStartDate: string | null, amountPaidCents: number): { pct: number; dollars: string; label: string } {
-  if (!sessionStartDate || amountPaidCents === 0) return { pct: 0, dollars: "$0", label: "No refund" };
-  const start = new Date(sessionStartDate);
-  const today = new Date();
-  const daysUntil = Math.ceil((start.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-  if (daysUntil > 30) return { pct: 100, dollars: `$${(amountPaidCents / 100).toFixed(2)}`, label: "Full refund (>30 days out)" };
-  if (daysUntil >= 14) return { pct: 50, dollars: `$${(amountPaidCents / 100 * 0.5).toFixed(2)}`, label: "50% refund (14–30 days out)" };
-  return { pct: 0, dollars: "$0", label: "No refund (less than 2 weeks out)" };
-}
-
-export default function CancelRegistrationButton({ registrationId, camperName, depositPaid, status, sessionStartDate, amountPaidCents }: Props) {
+export default function CancelRegistrationButton({ registrationId, camperName, sessionName, depositPaid, hasSquareOrder, status }: Props) {
+  if (status === "cancelled") return null;
+  const [open, setOpen] = useState(false);
+  const [issueRefund, setIssueRefund] = useState(depositPaid && hasSquareOrder);
   const [loading, setLoading] = useState(false);
+  const [result, setResult] = useState<{ success: boolean; message: string } | null>(null);
 
-  if (status === "cancelled") {
-    return <span className="text-xs text-gray-400">Cancelled</span>;
+  async function handleConfirm() {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/admin/registrations/cancel", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ registration_id: registrationId, issue_refund: issueRefund }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setResult({ success: false, message: data.error ?? "Failed to cancel" });
+      } else {
+        const refundMsg = data.refund
+          ? (data.refund.success ? ` ${data.refund.message}.` : ` Note: ${data.refund.message}.`)
+          : "";
+        setResult({ success: true, message: `Registration cancelled.${refundMsg} Reload the page to see the update.` });
+      }
+    } catch {
+      setResult({ success: false, message: "Unexpected error. Please try again." });
+    } finally {
+      setLoading(false);
+    }
   }
 
-  async function handleCancel() {
-    let issueRefund = false;
-
-    if (depositPaid) {
-      const info = refundInfo(sessionStartDate, amountPaidCents);
-      const msg = info.pct === 0
-        ? `Cancel ${camperName}'s registration?\n\nCancellation policy: ${info.label}.\nNo refund will be issued.\n\nClick OK to cancel.`
-        : `Cancel ${camperName}'s registration?\n\nCancellation policy: ${info.label}.\nRefund amount: ${info.dollars}\n\nClick OK to cancel and issue the refund.`;
-      if (!confirm(msg)) return;
-      issueRefund = info.pct > 0;
-    } else {
-      if (!confirm(`Cancel ${camperName}'s registration? No payment was made so no refund is needed.`)) return;
-    }
-
-    setLoading(true);
-    const res = await fetch("/api/admin/registrations/cancel", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ registration_id: registrationId, issue_refund: issueRefund }),
-    });
-    const data = await res.json();
-    setLoading(false);
-
-    if (!res.ok) { alert(`Error: ${data.error}`); return; }
-
-    if (data.refund?.success === false) {
-      alert(`Registration cancelled.\n\nRefund note: ${data.refund.message}\n\nPlease handle the refund manually in Square if needed.`);
-    } else if (data.refund?.success) {
-      alert(`Registration cancelled and ${data.refund.message}.`);
-    } else {
-      alert("Registration cancelled.");
-    }
-
-    window.location.reload();
+  if (result) {
+    return (
+      <div className={`text-xs px-3 py-2 rounded-lg ${result.success ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>
+        {result.message}
+      </div>
+    );
   }
 
   return (
-    <button
-      onClick={handleCancel}
-      disabled={loading}
-      className="text-xs px-3 py-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 transition-colors disabled:opacity-50 whitespace-nowrap"
-    >
-      {loading ? "..." : "Cancel Reg"}
-    </button>
+    <>
+      <button
+        onClick={() => setOpen(true)}
+        className="text-xs text-red-500 hover:text-red-700 border border-red-200 hover:border-red-400 px-3 py-1 rounded-lg transition-colors"
+      >
+        Cancel Registration
+      </button>
+
+      {open && (
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4">
+            <h3 className="font-bold text-jubilee-navy text-lg">Cancel Registration</h3>
+            <p className="text-sm text-gray-600">
+              You are about to cancel <span className="font-semibold">{camperName}</span>'s registration for <span className="font-semibold">{sessionName}</span>. This cannot be undone.
+            </p>
+
+            {depositPaid && (
+              <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-sm text-amber-800">
+                {hasSquareOrder ? (
+                  <>
+                    <p className="font-semibold mb-1">Refund policy (auto-calculated):</p>
+                    <ul className="list-disc list-inside space-y-0.5 text-xs">
+                      <li>More than 30 days before session → 100% refund</li>
+                      <li>14–30 days before session → 50% refund</li>
+                      <li>Less than 14 days → no refund</li>
+                    </ul>
+                  </>
+                ) : (
+                  <p>A deposit was paid but no Square order ID is on file. You'll need to issue the refund manually from Square Dashboard.</p>
+                )}
+              </div>
+            )}
+
+            {depositPaid && hasSquareOrder && (
+              <label className="flex items-center gap-2 text-sm cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={issueRefund}
+                  onChange={e => setIssueRefund(e.target.checked)}
+                  className="rounded"
+                />
+                Issue Square refund automatically
+              </label>
+            )}
+
+            <div className="flex gap-3 pt-2">
+              <button
+                onClick={() => setOpen(false)}
+                className="flex-1 px-4 py-2 border border-gray-200 rounded-xl text-sm font-medium text-gray-600 hover:bg-gray-50"
+              >
+                Keep Registration
+              </button>
+              <button
+                onClick={handleConfirm}
+                disabled={loading}
+                className="flex-1 px-4 py-2 bg-red-600 text-white rounded-xl text-sm font-medium hover:bg-red-700 disabled:opacity-50"
+              >
+                {loading ? "Processing…" : "Confirm Cancel"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

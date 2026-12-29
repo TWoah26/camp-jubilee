@@ -2,6 +2,7 @@ import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { redirect, notFound } from "next/navigation";
 import AppShell from "@/components/AppShell";
 import Link from "next/link";
+import CancelRegistrationButton from "@/components/admin/CancelRegistrationButton";
 
 export const dynamic = "force-dynamic";
 
@@ -72,7 +73,7 @@ export default async function FamilyDetailPage({ params }: { params: Promise<{ p
         registrations(
           id, status, grade_completed, tshirt_size, cabin_mate_request,
           tuition_commitment, tuition_commitment_amount,
-          deposit_paid, deposit_paid_at,
+          deposit_paid, deposit_paid_at, square_order_id,
           medical_waiver_agreed, medical_waiver_signed_at,
           general_waiver_agreed, general_waiver_signed_at,
           notes, created_at,
@@ -200,16 +201,27 @@ export default async function FamilyDetailPage({ params }: { params: Promise<{ p
                     <div className="space-y-4">
                       {cp.registrations.map((reg: any) => (
                         <div key={reg.id} className="border border-gray-100 rounded-xl p-4 space-y-3">
-                          <div className="flex items-center justify-between">
+                          <div className="flex items-start justify-between gap-3">
                             <div>
                               <p className="font-semibold text-gray-800">{reg.session?.name ?? "Unknown session"}</p>
                               {reg.session?.start_date && (
                                 <p className="text-xs text-gray-400">{fmt(reg.session.start_date)} – {fmtShort(reg.session.end_date)}</p>
                               )}
                             </div>
-                            <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${statusChip[reg.status] ?? "bg-gray-100 text-gray-600"}`}>
-                              {statusLabel[reg.status] ?? reg.status}
-                            </span>
+                            <div className="flex items-center gap-2 flex-shrink-0">
+                              <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${statusChip[reg.status] ?? "bg-gray-100 text-gray-600"}`}>
+                                {statusLabel[reg.status] ?? reg.status}
+                              </span>
+                              {reg.status !== "cancelled" && (
+                                <CancelRegistrationButton
+                                  registrationId={reg.id}
+                                  camperName={`${cp.first_name} ${cp.last_name}`}
+                                  sessionName={reg.session?.name ?? "this session"}
+                                  depositPaid={!!reg.deposit_paid}
+                                  hasSquareOrder={!!reg.square_order_id}
+                                />
+                              )}
+                            </div>
                           </div>
                           <div className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-3 text-sm">
                             <div>
