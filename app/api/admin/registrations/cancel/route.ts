@@ -33,7 +33,7 @@ export async function POST(req: Request) {
 
   const { data: reg, error: fetchErr } = await admin
     .from("registrations")
-    .select("id, status, deposit_paid, square_order_id, session:sessions(start_date)")
+    .select("id, status, deposit_paid, square_order_id, session_id, session:sessions(start_date)")
     .eq("id", registration_id)
     .single();
 
@@ -112,12 +112,31 @@ export async function POST(req: Request) {
   // Cancel the registration
   await admin.from("registrations").update({ status: "cancelled" }).eq("id", registration_id);
 
-  // Remove linked legacy camper record
-  const { data: legacyCamper } = await admin
-    .from("campers")
-    .select("id")
-    .eq("registration_id", registration_id)
-    .maybeSingle();
+  // Remove linked legacy camper record — try by registration_id first,
+  // fall back to name+session for older records where registration_id wasn't synced
+  let legacyCamper: { id: string } | null = null;
+  const { data: byRegId } = await admin
+    .from("campers").select("id").eq("registration_id", registration_id).maybeSingle();
+  legacyCamper = byRegId;
+
+  if (!legacyCamper && reg.session_id) {
+    const { data: fullReg } = await admin
+      .from("registrations")
+      .select("session_id, camper_profile:camper_profiles(first_name, last_name)")
+      .eq("id", registration_id)
+      .single();
+    const cp = (fullReg as any)?.camper_profile;
+    if (cp?.first_name && cp?.last_name && fullReg?.session_id) {
+      const { data: byName } = await admin
+        .from("campers")
+        .select("id")
+        .eq("first_name", cp.first_name)
+        .eq("last_name", cp.last_name)
+        .eq("session_id", fullReg.session_id)
+        .maybeSingle();
+      legacyCamper = byName;
+    }
+  }
 
   if (legacyCamper) {
     await admin.from("parent_camper_links").delete().eq("camper_id", legacyCamper.id);
