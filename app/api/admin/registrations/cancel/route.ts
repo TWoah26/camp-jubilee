@@ -7,6 +7,18 @@ const squareClient = new SquareClient({
   environment: process.env.SQUARE_ENVIRONMENT === "production" ? SquareEnvironment.Production : SquareEnvironment.Sandbox,
 });
 
+async function resolvePayment(squareClient: SquareClient, orderId: string, directPaymentId?: string | null): Promise<{ paymentId: string; amountCents: number } | null> {
+  if (directPaymentId) {
+    const res = await squareClient.payments.get({ paymentId: directPaymentId });
+    const p = (res as any)?.payment;
+    return p?.id ? { paymentId: p.id, amountCents: Number(p.amountMoney?.amount ?? 0) } : null;
+  }
+  const res = await squareClient.orders.get({ orderId });
+  const tenders = (res as any)?.order?.tenders ?? [];
+  const t = tenders[0];
+  return t?.id ? { paymentId: t.id, amountCents: Number(t.amountMoney?.amount ?? 0) } : null;
+}
+
 function refundPercent(sessionStartDate: string): number {
   const start = new Date(sessionStartDate);
   const today = new Date();
@@ -60,60 +72,7 @@ export async function POST(req: Request) {
     }
   }
 
-  let refundResult: { success: boolean; message: string; amount?: number } | null = null;
-
-  if (issue_refund && reg.deposit_paid && !squareOrderId) {
-    refundResult = { success: false, message: "No Square order ID on file — please issue the refund manually from your Square dashboard" };
-  } else if (issue_refund && reg.deposit_paid && squareOrderId) {
-    try {
-      let paymentId: string | null = null;
-      let paidAmountCents = 0;
-
-      if (squarePaymentId) {
-        // We have a direct payment ID — look it up
-        const paymentRes = await squareClient.payments.get({ paymentId: squarePaymentId });
-        const payment = (paymentRes as any)?.payment;
-        paymentId = payment?.id ?? null;
-        paidAmountCents = Number(payment?.amountMoney?.amount ?? 0);
-      } else {
-        // We have an order ID — get payment from tenders
-        const orderRes = await squareClient.orders.get({ orderId: squareOrderId });
-        const tenders = (orderRes as any)?.order?.tenders ?? [];
-        const tender = tenders[0];
-        paymentId = tender?.id ?? null;
-        paidAmountCents = Number(tender?.amountMoney?.amount ?? 0);
-      }
-
-      if (!paymentId || !paidAmountCents) {
-        refundResult = { success: false, message: "Could not find payment details in Square" };
-      } else {
-        const sessionStartDate = (reg.session as any)?.start_date;
-        const pct = sessionStartDate ? refundPercent(sessionStartDate) : 100;
-        const refundCents = Math.round(paidAmountCents * (pct / 100));
-
-        if (refundCents === 0) {
-          refundResult = { success: false, message: "No refund applicable based on cancellation policy (less than 2 weeks before session)" };
-        } else {
-          await squareClient.refunds.refundPayment({
-            idempotencyKey: `refund-${registration_id}`,
-            paymentId,
-            amountMoney: { amount: BigInt(refundCents), currency: "USD" },
-            reason: "Registration cancelled by admin",
-          });
-          refundResult = { success: true, message: `Refund of $${(refundCents / 100).toFixed(2)} issued`, amount: refundCents / 100 };
-        }
-      }
-    } catch (err: any) {
-      const msg = err?.errors?.[0]?.detail ?? err?.message ?? "Refund failed";
-      refundResult = { success: false, message: msg };
-    }
-  }
-
-  // Cancel the registration
-  await admin.from("registrations").update({ status: "cancelled" }).eq("id", registration_id);
-
-  // Remove linked legacy camper record — try by registration_id first,
-  // fall back to name+session for older records where registration_id wasn't synced
+  // Resolve legacy camper record early — needed for both store credit refunds and cleanup
   let legacyCamper: { id: string } | null = null;
   const { data: byRegId } = await admin
     .from("campers").select("id").eq("registration_id", registration_id).maybeSingle();
@@ -137,6 +96,88 @@ export async function POST(req: Request) {
       legacyCamper = byName;
     }
   }
+
+  let refundResult: { success: boolean; message: string; depositAmount?: number; storeAmount?: number } | null = null;
+  let depositRefundCents = 0;
+  let storeRefundCents = 0;
+  const refundErrors: string[] = [];
+
+  if (issue_refund) {
+    // --- Refund registration deposit ---
+    if (reg.deposit_paid && !squareOrderId) {
+      refundErrors.push("No Square order on file for deposit — refund manually from Square Dashboard");
+    } else if (reg.deposit_paid && squareOrderId) {
+      try {
+        const resolved = await resolvePayment(squareClient, squareOrderId, squarePaymentId);
+        if (!resolved) {
+          refundErrors.push("Could not find deposit payment in Square");
+        } else {
+          const sessionStartDate = (reg.session as any)?.start_date;
+          const pct = sessionStartDate ? refundPercent(sessionStartDate) : 100;
+          const refundCents = Math.round(resolved.amountCents * (pct / 100));
+          if (refundCents === 0) {
+            refundErrors.push("No deposit refund applicable (less than 2 weeks before session)");
+          } else {
+            await squareClient.refunds.refundPayment({
+              idempotencyKey: `refund-deposit-${registration_id}`,
+              paymentId: resolved.paymentId,
+              amountMoney: { amount: BigInt(refundCents), currency: "USD" },
+              reason: "Registration cancelled by admin",
+            });
+            depositRefundCents = refundCents;
+          }
+        }
+      } catch (err: any) {
+        refundErrors.push(`Deposit refund failed: ${err?.errors?.[0]?.detail ?? err?.message}`);
+      }
+    }
+
+    // --- Refund all store credit payments for this camper ---
+    if (legacyCamper) {
+      const { data: storeCredits } = await admin
+        .from("store_transactions")
+        .select("id, amount, square_order_id")
+        .eq("camper_id", legacyCamper.id)
+        .eq("type", "credit")
+        .eq("payment_method", "square")
+        .not("square_order_id", "is", null);
+
+      for (const tx of storeCredits ?? []) {
+        try {
+          const resolved = await resolvePayment(squareClient, tx.square_order_id);
+          if (!resolved) {
+            refundErrors.push(`Store credit $${tx.amount.toFixed(2)}: payment not found in Square`);
+            continue;
+          }
+          await squareClient.refunds.refundPayment({
+            idempotencyKey: `refund-store-${tx.id}`,
+            paymentId: resolved.paymentId,
+            amountMoney: { amount: BigInt(resolved.amountCents), currency: "USD" },
+            reason: "Store credit refunded — registration cancelled",
+          });
+          storeRefundCents += resolved.amountCents;
+        } catch (err: any) {
+          refundErrors.push(`Store credit $${tx.amount.toFixed(2)} refund failed: ${err?.errors?.[0]?.detail ?? err?.message}`);
+        }
+      }
+    }
+
+    const totalCents = depositRefundCents + storeRefundCents;
+    const parts: string[] = [];
+    if (depositRefundCents > 0) parts.push(`$${(depositRefundCents / 100).toFixed(2)} deposit`);
+    if (storeRefundCents > 0) parts.push(`$${(storeRefundCents / 100).toFixed(2)} store credit`);
+
+    if (parts.length > 0 && refundErrors.length === 0) {
+      refundResult = { success: true, message: `Refunded ${parts.join(" + ")} (total $${(totalCents / 100).toFixed(2)})`, depositAmount: depositRefundCents / 100, storeAmount: storeRefundCents / 100 };
+    } else if (parts.length > 0) {
+      refundResult = { success: true, message: `Partial refund: ${parts.join(" + ")}. Issues: ${refundErrors.join("; ")}`, depositAmount: depositRefundCents / 100, storeAmount: storeRefundCents / 100 };
+    } else {
+      refundResult = { success: false, message: refundErrors.join("; ") || "No refund issued" };
+    }
+  }
+
+  // Cancel the registration
+  await admin.from("registrations").update({ status: "cancelled" }).eq("id", registration_id);
 
   if (legacyCamper) {
     await admin.from("parent_camper_links").delete().eq("camper_id", legacyCamper.id);

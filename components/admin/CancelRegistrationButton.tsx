@@ -73,11 +73,10 @@ export default function CancelRegistrationButton({ registrationId, camperName, s
               <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-sm text-amber-800">
                 {hasSquareOrder ? (
                   <>
-                    <p className="font-semibold mb-1">Refund policy (auto-calculated):</p>
+                    <p className="font-semibold mb-1">Refunds issued automatically:</p>
                     <ul className="list-disc list-inside space-y-0.5 text-xs">
-                      <li>More than 30 days before session → 100% refund</li>
-                      <li>14–30 days before session → 50% refund</li>
-                      <li>Less than 14 days → no refund</li>
+                      <li><span className="font-medium">Registration deposit:</span> 100% if &gt;30 days out, 50% if 14–30 days, none if &lt;14 days</li>
+                      <li><span className="font-medium">Store account balance:</span> 100% of all Square top-ups, regardless of timing</li>
                     </ul>
                   </>
                 ) : (
