@@ -8,18 +8,26 @@ function RecoveryInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [status, setStatus] = useState<"loading" | "error">("loading");
+  const [debugInfo, setDebugInfo] = useState<string>("");
 
   useEffect(() => {
     const supabase = createClient();
     const timeout = setTimeout(() => setStatus("error"), 15000);
 
     async function handleRecovery() {
-      // --- Case 1: token_hash flow (current Supabase email format) ---
+      const params: Record<string, string> = {};
+      searchParams.forEach((v, k) => { params[k] = v; });
+      const hash = window.location.hash;
+      const info: string[] = [`params: ${JSON.stringify(params)}`, `hash: ${hash || "(none)"}`];
+
+      // --- Case 1: token_hash flow ---
       const tokenHash = searchParams.get("token_hash");
       const type = searchParams.get("type");
       if (tokenHash && type === "recovery") {
         const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: "recovery" });
         if (!error) { router.replace("/reset-password"); return; }
+        info.push(`verifyOtp error: ${error.message}`);
+        setDebugInfo(info.join(" | "));
         setStatus("error");
         return;
       }
@@ -29,24 +37,28 @@ function RecoveryInner() {
       if (code) {
         const { error } = await supabase.auth.exchangeCodeForSession(code);
         if (!error) { router.replace("/reset-password"); return; }
+        info.push(`exchangeCode error: ${error.message}`);
+        setDebugInfo(info.join(" | "));
         setStatus("error");
         return;
       }
 
       // --- Case 3: Implicit / hash flow — #access_token=xxx in URL fragment ---
-      const hash = window.location.hash;
       if (hash) {
-        const params = new URLSearchParams(hash.replace("#", ""));
-        const accessToken = params.get("access_token");
-        const refreshToken = params.get("refresh_token") ?? "";
-        const hashType = params.get("type");
+        const hashParams = new URLSearchParams(hash.replace("#", ""));
+        const accessToken = hashParams.get("access_token");
+        const refreshToken = hashParams.get("refresh_token") ?? "";
+        const hashType = hashParams.get("type");
 
         if (accessToken && hashType === "recovery") {
           const { error } = await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
           if (!error) { router.replace("/reset-password"); return; }
+          info.push(`setSession error: ${error.message}`);
         }
       }
 
+      info.push("no matching case");
+      setDebugInfo(info.join(" | "));
       setStatus("error");
     }
 
@@ -60,6 +72,7 @@ function RecoveryInner() {
           <div className="text-3xl mb-3">⚠️</div>
           <p className="text-jubilee-navy font-semibold mb-1">Link expired or already used</p>
           <p className="text-gray-500 text-sm mb-5">Password reset links can only be used once and expire after 1 hour.</p>
+          {debugInfo && <p className="text-xs text-gray-400 mb-3 break-all">{debugInfo}</p>}
           <button
             onClick={() => router.replace("/forgot-password")}
             className="w-full bg-jubilee-navy text-white py-2.5 rounded-lg font-medium hover:bg-jubilee-gold transition-colors"
