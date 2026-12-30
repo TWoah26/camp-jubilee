@@ -36,6 +36,14 @@ export default async function PaymentsPage() {
     .in("camper_id", camperIds.length > 0 ? camperIds : ["none"])
     .order("paid_at", { ascending: false });
 
+  const { data: storeCredits } = await supabase
+    .from("store_transactions")
+    .select("*, camper:campers(first_name, last_name)")
+    .in("camper_id", camperIds.length > 0 ? camperIds : ["none"])
+    .eq("type", "credit")
+    .eq("payment_method", "square")
+    .order("created_at", { ascending: false });
+
   // Track payments per camper+session independently
   const paidByCamperSession: Record<string, number> = {};
   for (const p of tuitionPayments ?? []) {
@@ -118,19 +126,24 @@ export default async function PaymentsPage() {
         )}
 
         {/* Payment History */}
-        {tuitionPayments && tuitionPayments.length > 0 && (
+        {((tuitionPayments && tuitionPayments.length > 0) || (storeCredits && storeCredits.length > 0)) && (
           <div className="bg-white rounded-2xl shadow p-5">
             <h2 className="font-semibold text-jubilee-navy mb-3">Payment History</h2>
             <div className="space-y-2">
-              {tuitionPayments.map((p: any) => (
-                <div key={p.id} className="flex justify-between py-2 border-b last:border-0 text-sm">
-                  <div>
-                    <p className="font-medium">Registration fee payment</p>
-                    <p className="text-gray-400 text-xs">{formatDateTime(p.paid_at)}</p>
+              {[
+                ...(tuitionPayments ?? []).map((p: any) => ({ type: "tuition", date: p.paid_at, amount: p.amount, label: "Registration fee payment", id: `t-${p.id}` })),
+                ...(storeCredits ?? []).map((p: any) => ({ type: "credit", date: p.created_at, amount: p.amount, label: `Store credit — ${p.camper?.first_name ?? ""}`.trim(), id: `s-${p.id}` })),
+              ]
+                .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+                .map((item) => (
+                  <div key={item.id} className="flex justify-between py-2 border-b last:border-0 text-sm">
+                    <div>
+                      <p className="font-medium">{item.label}</p>
+                      <p className="text-gray-400 text-xs">{formatDateTime(item.date)}</p>
+                    </div>
+                    <span className="font-semibold text-jubilee-green">{formatCurrency(item.amount)}</span>
                   </div>
-                  <span className="font-semibold text-jubilee-green">{formatCurrency(p.amount)}</span>
-                </div>
-              ))}
+                ))}
             </div>
           </div>
         )}

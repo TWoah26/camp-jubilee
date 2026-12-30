@@ -10,11 +10,14 @@ interface Props {
   camper: any;
   parentId: string;
   parentName: string;
+  cabin?: string | null;
+  counselorName?: string | null;
+  showCabinInfo?: boolean;
 }
 
 type RegistrationStep = "idle" | "session" | "waivers" | "cart";
 
-export default function CamperProfilePage({ camper, parentId, parentName }: Props) {
+export default function CamperProfilePage({ camper, parentId, parentName, cabin, counselorName, showCabinInfo }: Props) {
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState({
     first_name: camper.first_name,
@@ -217,6 +220,15 @@ export default function CamperProfilePage({ camper, parentId, parentName }: Prop
             <div><p className="text-xs text-gray-400">Allergies</p><p className="font-medium">{camper.has_allergies ? (camper.allergy_details || "Yes") : "None"}</p></div>
             <div><p className="text-xs text-gray-400">Medications</p><p className="font-medium">{camper.has_medications ? "Yes" : "None"}</p></div>
             <div><p className="text-xs text-gray-400">Dietary needs</p><p className="font-medium">{camper.has_food_needs ? (camper.food_needs_details || "Yes") : "None"}</p></div>
+            {showCabinInfo && cabin && (
+              <div><p className="text-xs text-gray-400">Cabin</p><p className="font-medium">{cabin}</p></div>
+            )}
+            {showCabinInfo && counselorName && (
+              <div><p className="text-xs text-gray-400">Counselor</p><p className="font-medium">{counselorName}</p></div>
+            )}
+            {!showCabinInfo && (
+              <div className="col-span-2"><p className="text-xs text-gray-400 italic">Cabin info will be revealed by the director</p></div>
+            )}
           </div>
         )}
       </div>

@@ -50,7 +50,7 @@ export default function AddFundsMultiForm({ campers, parentId }: { campers: Camp
         <div key={camper.id} className="flex items-center gap-4">
           <div className="flex-1">
             <p className="text-sm font-medium text-jubilee-navy">{camper.first_name} {camper.last_name}</p>
-            <p className="text-xs text-gray-400">Balance: {formatCurrency(camper.store_balance)}</p>
+            <p className="text-sm font-medium text-jubilee-navy">Balance: {formatCurrency(camper.store_balance)}</p>
           </div>
           <div className="relative w-36">
             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">$</span>

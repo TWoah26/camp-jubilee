@@ -42,10 +42,12 @@ export default async function DashboardPage() {
   const session = sessions?.[0] ?? null;
 
   // Check for a closed session with unresolved store balances
+  const today = new Date().toISOString().split("T")[0];
   const { data: closedSession } = await supabase
     .from("sessions")
     .select("id, name")
     .eq("session_closed", true)
+    .lte("end_date", today)
     .order("end_date", { ascending: false })
     .limit(1)
     .single();
