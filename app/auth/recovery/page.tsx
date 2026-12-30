@@ -14,7 +14,17 @@ function RecoveryInner() {
     const timeout = setTimeout(() => setStatus("error"), 15000);
 
     async function handleRecovery() {
-      // --- Case 1: PKCE flow — ?code=xxx in query string ---
+      // --- Case 1: token_hash flow (current Supabase email format) ---
+      const tokenHash = searchParams.get("token_hash");
+      const type = searchParams.get("type");
+      if (tokenHash && type === "recovery") {
+        const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: "recovery" });
+        if (!error) { router.replace("/reset-password"); return; }
+        setStatus("error");
+        return;
+      }
+
+      // --- Case 2: PKCE flow — ?code=xxx in query string ---
       const code = searchParams.get("code");
       if (code) {
         const { error } = await supabase.auth.exchangeCodeForSession(code);
@@ -23,15 +33,15 @@ function RecoveryInner() {
         return;
       }
 
-      // --- Case 2: Implicit / hash flow — #access_token=xxx in URL fragment ---
+      // --- Case 3: Implicit / hash flow — #access_token=xxx in URL fragment ---
       const hash = window.location.hash;
       if (hash) {
         const params = new URLSearchParams(hash.replace("#", ""));
         const accessToken = params.get("access_token");
         const refreshToken = params.get("refresh_token") ?? "";
-        const type = params.get("type");
+        const hashType = params.get("type");
 
-        if (accessToken && type === "recovery") {
+        if (accessToken && hashType === "recovery") {
           const { error } = await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
           if (!error) { router.replace("/reset-password"); return; }
         }
