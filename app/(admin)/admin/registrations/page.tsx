@@ -159,10 +159,10 @@ export default async function RegistrationsPage({
                           <CancelRegistrationButton
                             registrationId={reg.id}
                             camperName={`${reg.camper_profile?.first_name} ${reg.camper_profile?.last_name}`}
+                            sessionName={reg.session?.name || "this session"}
                             depositPaid={!!reg.deposit_paid}
+                            hasSquareOrder={true}
                             status={reg.status}
-                            sessionStartDate={reg.session?.start_date ?? null}
-                            amountPaidCents={reg.square_payment_amount_cents ?? 5000}
                           />
                         </div>
                       </td>
@@ -233,10 +233,10 @@ export default async function RegistrationsPage({
                           <CancelRegistrationButton
                             registrationId={reg.id}
                             camperName={`${reg.camper_profile?.first_name} ${reg.camper_profile?.last_name}`}
+                            sessionName={reg.session?.name || "this session"}
                             depositPaid={!!reg.deposit_paid}
+                            hasSquareOrder={true}
                             status={reg.status}
-                            sessionStartDate={reg.session?.start_date ?? null}
-                            amountPaidCents={reg.square_payment_amount_cents ?? 5000}
                           />
                         </div>
                       </td>
