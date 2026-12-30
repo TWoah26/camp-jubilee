@@ -64,12 +64,14 @@ export default async function DashboardPage() {
     const chosenIds = new Set((existingChoices ?? []).map((c: any) => c.camper_id));
     const { data: balanceLinks } = await supabase
       .from("parent_camper_links")
-      .select("camper:campers(id, store_balance)")
+      .select("camper:campers(id, store_balance, session_id)")
       .eq("parent_id", user.id)
       .eq("approved", true);
 
     hasPendingBalances = (balanceLinks ?? []).some((l: any) =>
-      l.camper?.store_balance > 0 && !chosenIds.has(l.camper?.id)
+      l.camper?.store_balance > 0 &&
+      l.camper?.session_id === closedSession.id &&
+      !chosenIds.has(l.camper?.id)
     );
   }
 
