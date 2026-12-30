@@ -109,7 +109,7 @@ export default function CamperProfilePage({ camper, parentId, parentName }: Prop
             <div>
               <h1 className="text-xl font-bold text-jubilee-navy">{camper.first_name} {camper.last_name}</h1>
               {camper.date_of_birth && (
-                <p className="text-sm text-gray-500">Born {new Date(camper.date_of_birth).toLocaleDateString()}</p>
+                <p className="text-sm text-gray-500">Born {(() => { const [y,m,d] = camper.date_of_birth.split("-").map(Number); return new Date(y, m-1, d).toLocaleDateString(); })()}</p>
               )}
             </div>
           </div>
