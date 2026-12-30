@@ -79,14 +79,16 @@ export default async function RegistrationsPage({
   const { data: registrations } = await query;
 
   const regs = registrations ?? [];
+  const cancelledRegs = regs.filter((r: any) => r.status === "cancelled");
+  const activeRegs_all = regs.filter((r: any) => r.status !== "cancelled");
   // Waitlist sorted ascending (oldest = first in line), others newest first
-  const waitlistRegs = regs
+  const waitlistRegs = activeRegs_all
     .filter((r: any) => r.status === "waitlisted")
     .sort((a: any, b: any) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
-  const activeRegs = regs.filter((r: any) => r.status !== "waitlisted");
-  const total = regs.length;
-  const confirmed = regs.filter((r: any) => r.status === "confirmed").length;
-  const pending = regs.filter((r: any) => r.status === "pending_payment").length;
+  const activeRegs = activeRegs_all.filter((r: any) => r.status !== "waitlisted");
+  const total = activeRegs_all.length;
+  const confirmed = activeRegs_all.filter((r: any) => r.status === "confirmed").length;
+  const pending = activeRegs_all.filter((r: any) => r.status === "pending_payment").length;
   const waitlisted = waitlistRegs.length;
 
   return (
@@ -247,6 +249,33 @@ export default async function RegistrationsPage({
             </table>
           )}
         </div>
+
+        {/* Cancelled registrations — collapsed by default */}
+        {cancelledRegs.length > 0 && (
+          <details className="mt-6">
+            <summary className="cursor-pointer text-sm text-gray-400 hover:text-gray-600 font-medium select-none">
+              {cancelledRegs.length} cancelled registration{cancelledRegs.length !== 1 ? "s" : ""} (hidden)
+            </summary>
+            <div className="bg-white rounded-2xl shadow overflow-x-auto mt-3 opacity-60">
+              <table className="w-full min-w-[600px] text-sm">
+                <tbody className="divide-y divide-gray-100">
+                  {cancelledRegs.map((reg: any) => (
+                    <tr key={reg.id} className="px-4 py-3">
+                      <td className="px-4 py-3 text-gray-500">
+                        {reg.camper_profile?.first_name} {reg.camper_profile?.last_name}
+                      </td>
+                      <td className="px-4 py-3 text-gray-400">{reg.session?.name}</td>
+                      <td className="px-4 py-3 text-gray-400">{reg.submitted_by_user?.name}</td>
+                      <td className="px-4 py-3">
+                        <span className="text-xs bg-red-100 text-red-600 px-2 py-0.5 rounded-full font-medium">Cancelled</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        )}
       </div>
     </AppShell>
   );
