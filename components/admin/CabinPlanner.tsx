@@ -213,37 +213,36 @@ export default function CabinPlanner({ sessionId, initialCabins, initialCampers 
         )}
       </div>
 
-      {/* Board */}
-      <div className="flex gap-4 overflow-x-auto pb-4 items-start">
-        {/* Unassigned column */}
-        <div
-          className={`flex-shrink-0 w-56 bg-white rounded-2xl shadow p-4 transition-all ${
-            dragOverTarget === "unassigned" ? "ring-2 ring-jubilee-green" : ""
-          }`}
-          onDragOver={e => { e.preventDefault(); setDragOverTarget("unassigned"); }}
-          onDragLeave={() => setDragOverTarget(null)}
-          onDrop={e => { e.preventDefault(); onDrop(null); }}
-        >
-          <h2 className="font-bold text-jubilee-navy text-sm uppercase tracking-wide mb-3">
-            Unassigned ({unassigned.length})
-          </h2>
-          <div className="space-y-2 min-h-[40px]">
-            {unassigned.map(camper => (
-              <CamperCard
-                key={camper.id}
-                camper={camper}
-                isDragging={draggedCamperId === camper.id}
-                onDragStart={() => onDragStart(camper.id)}
-                onDragEnd={onDragEnd}
-              />
-            ))}
-            {unassigned.length === 0 && (
-              <p className="text-xs text-gray-400 text-center py-2">All assigned</p>
-            )}
-          </div>
+      {/* Unassigned — full width at top */}
+      <div
+        className={`bg-white rounded-2xl shadow p-4 transition-all ${
+          dragOverTarget === "unassigned" ? "ring-2 ring-jubilee-green" : ""
+        }`}
+        onDragOver={e => { e.preventDefault(); setDragOverTarget("unassigned"); }}
+        onDragLeave={() => setDragOverTarget(null)}
+        onDrop={e => { e.preventDefault(); onDrop(null); }}
+      >
+        <h2 className="font-bold text-jubilee-navy text-sm uppercase tracking-wide mb-3">
+          Unassigned ({unassigned.length})
+        </h2>
+        <div className="flex flex-wrap gap-2 min-h-[40px]">
+          {unassigned.map(camper => (
+            <CamperCard
+              key={camper.id}
+              camper={camper}
+              isDragging={draggedCamperId === camper.id}
+              onDragStart={() => onDragStart(camper.id)}
+              onDragEnd={onDragEnd}
+            />
+          ))}
+          {unassigned.length === 0 && (
+            <p className="text-xs text-gray-400 py-2">All campers assigned</p>
+          )}
         </div>
+      </div>
 
-        {/* Cabin columns */}
+      {/* Cabin grid */}
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
         {cabins.map(cabin => (
           <CabinColumn
             key={cabin.id}
@@ -262,53 +261,51 @@ export default function CabinPlanner({ sessionId, initialCabins, initialCampers 
         ))}
 
         {/* Add Cabin */}
-        <div className="flex-shrink-0 w-56">
-          {addingCabin ? (
-            <div className="bg-white rounded-2xl shadow p-4 space-y-3">
-              <h2 className="font-bold text-jubilee-navy text-sm uppercase tracking-wide">New Cabin</h2>
-              <input
-                autoFocus
-                className="w-full border border-gray-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-jubilee-green"
-                placeholder="Cabin name"
-                value={newCabinName}
-                onChange={e => setNewCabinName(e.target.value)}
-                onKeyDown={e => { if (e.key === "Enter") createCabin(); if (e.key === "Escape") setAddingCabin(false); }}
-              />
-              <input
-                className="w-full border border-gray-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-jubilee-green"
-                placeholder="Counselor name (optional)"
-                value={newCabinCounselor}
-                onChange={e => setNewCabinCounselor(e.target.value)}
-                onKeyDown={e => { if (e.key === "Enter") createCabin(); if (e.key === "Escape") setAddingCabin(false); }}
-              />
-              {cabinError && (
-                <p className="text-xs text-red-500 bg-red-50 rounded px-2 py-1">{cabinError}</p>
-              )}
-              <div className="flex gap-2">
-                <button
-                  onClick={createCabin}
-                  disabled={cabinSaving || !newCabinName.trim()}
-                  className="flex-1 bg-jubilee-green text-white text-sm py-1.5 rounded-lg disabled:opacity-50 hover:bg-jubilee-green-dark transition-colors"
-                >
-                  {cabinSaving ? "Adding…" : "Add"}
-                </button>
-                <button
-                  onClick={() => { setAddingCabin(false); setNewCabinName(""); setNewCabinCounselor(""); setCabinError(null); }}
-                  className="flex-1 border border-gray-200 text-gray-500 text-sm py-1.5 rounded-lg hover:bg-gray-50 transition-colors"
-                >
-                  Cancel
-                </button>
-              </div>
+        {addingCabin ? (
+          <div className="bg-white rounded-2xl shadow p-4 space-y-3">
+            <h2 className="font-bold text-jubilee-navy text-sm uppercase tracking-wide">New Cabin</h2>
+            <input
+              autoFocus
+              className="w-full border border-gray-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-jubilee-green"
+              placeholder="Cabin name"
+              value={newCabinName}
+              onChange={e => setNewCabinName(e.target.value)}
+              onKeyDown={e => { if (e.key === "Enter") createCabin(); if (e.key === "Escape") setAddingCabin(false); }}
+            />
+            <input
+              className="w-full border border-gray-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-jubilee-green"
+              placeholder="Counselor name (optional)"
+              value={newCabinCounselor}
+              onChange={e => setNewCabinCounselor(e.target.value)}
+              onKeyDown={e => { if (e.key === "Enter") createCabin(); if (e.key === "Escape") setAddingCabin(false); }}
+            />
+            {cabinError && (
+              <p className="text-xs text-red-500 bg-red-50 rounded px-2 py-1">{cabinError}</p>
+            )}
+            <div className="flex gap-2">
+              <button
+                onClick={createCabin}
+                disabled={cabinSaving || !newCabinName.trim()}
+                className="flex-1 bg-jubilee-green text-white text-sm py-1.5 rounded-lg disabled:opacity-50 hover:bg-jubilee-green-dark transition-colors"
+              >
+                {cabinSaving ? "Adding…" : "Add"}
+              </button>
+              <button
+                onClick={() => { setAddingCabin(false); setNewCabinName(""); setNewCabinCounselor(""); setCabinError(null); }}
+                className="flex-1 border border-gray-200 text-gray-500 text-sm py-1.5 rounded-lg hover:bg-gray-50 transition-colors"
+              >
+                Cancel
+              </button>
             </div>
-          ) : (
-            <button
-              onClick={() => setAddingCabin(true)}
-              className="w-full border-2 border-dashed border-gray-200 rounded-2xl p-4 text-gray-400 hover:border-jubilee-green hover:text-jubilee-green transition-colors text-sm font-medium"
-            >
-              + Add Cabin
-            </button>
-          )}
-        </div>
+          </div>
+        ) : (
+          <button
+            onClick={() => setAddingCabin(true)}
+            className="border-2 border-dashed border-gray-200 rounded-2xl p-4 text-gray-400 hover:border-jubilee-green hover:text-jubilee-green transition-colors text-sm font-medium min-h-[80px]"
+          >
+            + Add Cabin
+          </button>
+        )}
       </div>
     </div>
   );
@@ -344,7 +341,7 @@ function CabinColumn({
 
   return (
     <div
-      className={`flex-shrink-0 w-56 bg-white rounded-2xl shadow p-4 transition-all ${
+      className={`bg-white rounded-2xl shadow p-4 transition-all ${
         isDragOver ? "ring-2 ring-jubilee-green" : ""
       }`}
       onDragOver={e => { e.preventDefault(); onDragOver(); }}
