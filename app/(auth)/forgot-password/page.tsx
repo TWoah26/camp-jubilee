@@ -24,7 +24,7 @@ function ForgotPasswordForm() {
     setLoading(true);
     const supabase = createClient();
     await supabase.auth.resetPasswordForEmail(data.email, {
-      redirectTo: `${window.location.origin}/auth/recovery`,
+      redirectTo: `${window.location.origin}/auth/callback?type=recovery`,
     });
     setSent(true);
     setLoading(false);
