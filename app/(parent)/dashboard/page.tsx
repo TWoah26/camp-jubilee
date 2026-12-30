@@ -47,6 +47,7 @@ export default async function DashboardPage() {
     .from("sessions")
     .select("id, name")
     .eq("session_closed", true)
+    .eq("is_active", false)
     .lte("end_date", today)
     .order("end_date", { ascending: false })
     .limit(1)
@@ -82,6 +83,29 @@ export default async function DashboardPage() {
     .from("parent_camper_profile_links")
     .select("*, camper_profile:camper_profiles(*, registrations(id, status, session_id, session:sessions(name, start_date, end_date)))")
     .eq("parent_id", user.id);
+
+  // Fetch cabin info from synced legacy camper records for confirmed registrations
+  const confirmedRegIds = (profileLinks ?? []).flatMap((pl: any) =>
+    (pl.camper_profile?.registrations ?? [])
+      .filter((r: any) => r.status === "confirmed")
+      .map((r: any) => r.id)
+  );
+  const cabinByRegId: Record<string, { cabin: string | null; counselorName: string | null; showCabinInfo: boolean }> = {};
+  if (confirmedRegIds.length > 0) {
+    const { data: legacyCabins } = await supabase
+      .from("campers")
+      .select("registration_id, cabin, counselor_name, session:sessions(show_cabin_info)")
+      .in("registration_id", confirmedRegIds);
+    for (const lc of legacyCabins ?? []) {
+      if (lc.registration_id) {
+        cabinByRegId[lc.registration_id] = {
+          cabin: lc.cabin ?? null,
+          counselorName: lc.counselor_name ?? null,
+          showCabinInfo: (lc.session as any)?.show_cabin_info ?? false,
+        };
+      }
+    }
+  }
 
   const lastSeen: string | null = (profile as any).notifications_last_seen_at ?? null;
   const unreadIds = new Set(
@@ -135,6 +159,8 @@ export default async function DashboardPage() {
               {profileLinks.map((pl: any) => {
                 const cp = pl.camper_profile;
                 const activeReg = (cp.registrations ?? []).find((r: any) => ["confirmed", "pending_payment", "waitlisted"].includes(r.status));
+                const confirmedReg = (cp.registrations ?? []).find((r: any) => r.status === "confirmed");
+                const cabinInfo = confirmedReg ? cabinByRegId[confirmedReg.id] : null;
                 return (
                   <Link
                     key={pl.id}
@@ -153,6 +179,9 @@ export default async function DashboardPage() {
                         <p className="text-sm text-gray-500">
                           {activeReg ? (activeReg.status === "confirmed" ? "✓ Registered" : activeReg.status === "waitlisted" ? "⏳ On waitlist" : "⏳ Pending payment") : "Tap to register →"}
                         </p>
+                        {cabinInfo?.showCabinInfo && cabinInfo.cabin && (
+                          <p className="text-xs text-gray-400 mt-0.5">Cabin: {cabinInfo.cabin}{cabinInfo.counselorName ? ` · ${cabinInfo.counselorName}` : ""}</p>
+                        )}
                       </div>
                       <span className="text-gray-400">→</span>
                     </div>
